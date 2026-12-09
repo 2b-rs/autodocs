@@ -1,0 +1,184 @@
+/* onto-explorer.css — Reiter „Ontologie“ und „Änderungssätze“ (static/onto-explorer.js).
+   Farben und Flächen kommen aus den Tokens der Site (tokens.css / style.css), hell und dunkel.
+   Klassenfarben: vier Töne, als Satz für alle Paare geprüft (hell auf #ffffff, dunkel auf #1c2328: CVD- und
+   Normalsicht-Abstand bestanden). Eine Klasse ist nie nur Farbe: Form (Kreis, Quadrat, Raute, Dreieck), Legende
+   und Beschriftung tragen sie mit. */
+.ox,.ocs{
+  --ox-s0:#2a78d6;--ox-s1:#eda100;--ox-s2:#e87ba4;--ox-s3:#008300;
+  --ox-line:#8a9296;
+  font-size:.9rem;color:var(--color-ink);
+}
+[data-theme="dark"] .ox,[data-theme="dark"] .ocs{
+  --ox-s0:#3987e5;--ox-s1:#c98500;--ox-s2:#d55181;--ox-s3:#008300;
+  --ox-line:#6b767c;
+}
+.ox *,.ocs *{box-sizing:border-box}
+/* Überschriften der Site sind teils versal gesetzt; Prädikate und Rollennamen behalten ihre Schreibweise. */
+.ox h2,.ox h3,.ox h4,.ox h5,.ocs h3{text-transform:none;letter-spacing:normal;color:var(--color-ink)}
+.ox :focus-visible,.ocs :focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:4px}
+.ox-note{border:1px solid var(--status-candidate);background:color-mix(in srgb,var(--status-candidate) 10%,transparent);border-radius:8px;padding:.5rem .8rem;font-size:.85rem;margin:0 0 .5rem}
+.ox-note[hidden]{display:none}
+
+/* ------------------------------------------------------------------ Leiste */
+.ox-bar{display:flex;flex-wrap:wrap;gap:.5rem .7rem;align-items:center;margin:0 0 .6rem}
+.ox-bar-l{font-size:.78rem;font-weight:600;color:var(--color-ink-muted);margin-inline-end:.15rem}
+.ox-find{min-width:min(18rem,100%);justify-content:flex-start;color:var(--color-ink-muted);font-weight:500}
+.ox-find kbd{margin-inline-start:auto;font:inherit;font-size:.72rem;border:1px solid var(--border-default);border-radius:5px;padding:0 .35rem;background:var(--bg-subtle);color:var(--color-ink-muted)}
+.ox-depth,.ox-rel,.ox-relset{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem}
+.ox-depth[hidden]{display:none}
+.ox-select{font:inherit;font-size:.84rem;padding:.32rem .5rem;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-surface);color:var(--color-ink);max-width:100%}
+
+/* ------------------------------------------------------------------ Graph und Entitätsseite */
+.ox-main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:.7rem;height:var(--ve-md-h,74vh);min-height:480px}
+.ox-graph{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--border-default);border-radius:10px;background:var(--bg-surface);overflow:hidden}
+.ox-stage{flex:1 1 auto;min-height:220px;touch-action:none;cursor:grab;overflow:hidden}
+.ox-stage:active{cursor:grabbing}
+.ox-stage:focus-visible{outline-offset:-3px}
+.ox-svg{display:block;width:100%;height:100%;user-select:none}
+.ox-alt{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ox-zoom{position:absolute;top:.5rem;inset-inline-end:.5rem;display:flex;gap:.25rem}
+.ox-zoom .ve-btn{min-width:2rem;justify-content:center;padding:.25rem .5rem}
+.ox-gnote{margin:0;padding:.3rem .7rem;font-size:.76rem;color:var(--color-ink-muted);border-top:1px solid var(--border-default)}
+.ox-gnote:empty{display:none}
+.ox-legend{display:flex;flex-wrap:wrap;gap:.25rem .8rem;align-items:center;padding:.4rem .7rem;border-top:1px solid var(--border-default);font-size:.78rem;max-height:5.6rem;overflow-y:auto}
+.ox-legend:empty{display:none}
+.ox-legend-item{display:inline-flex;align-items:center;gap:.3rem;color:var(--color-ink)}
+.ox-glyph{flex:none;vertical-align:-2px}
+.ox-c0{fill:var(--ox-s0)}.ox-c1{fill:var(--ox-s1)}.ox-c2{fill:var(--ox-s2)}.ox-c3{fill:var(--ox-s3)}.ox-cx{fill:var(--color-ink-muted)}
+.ox-node,.ox .ox-node:focus,.ox .ox-node:focus-visible{cursor:pointer;outline:none}
+.ox-node-hit{fill:transparent;stroke:none}
+.ox-node-mark{stroke:var(--bg-surface);stroke-width:2}
+.ox-node-ring{fill:none;stroke:transparent;stroke-width:2.5}
+.ox-node.is-center .ox-node-ring{stroke:var(--color-ink);stroke-width:1.5}
+.ox-node:hover .ox-node-ring{stroke:var(--color-teal-600)}
+.ox-node:focus-visible .ox-node-ring,.ox-node:focus .ox-node-ring{stroke:var(--color-focus);stroke-width:3}
+.ox-node-label{font-size:calc(11px * var(--ox-fs,1));fill:var(--color-ink);paint-order:stroke;stroke:var(--bg-surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.ox-node.is-center .ox-node-label{font-weight:700;font-size:calc(12px * var(--ox-fs,1))}
+.ox-node-label.is-hidden{display:none;visibility:hidden;opacity:0;pointer-events:none}
+.ox-node-label[data-dim]{opacity:.18}
+.ox-node:hover .ox-node-label.is-hidden,.ox-node:focus .ox-node-label.is-hidden,.ox-node:focus-visible .ox-node-label.is-hidden{display:block;visibility:visible;opacity:1;stroke-width:4.5px}
+.ox-link-line{stroke:var(--ox-line);stroke-width:1.4;fill:none}
+.ox-link.is-partial .ox-link-line,.ox-dash{stroke-dasharray:5 4}
+.ox-link-hit{stroke:transparent;stroke-width:14}
+.ox-link-label{font-size:calc(10.5px * var(--ox-fs,1));fill:var(--color-ink);paint-order:stroke;stroke:var(--bg-surface);stroke-width:4px;stroke-linejoin:round;visibility:hidden;opacity:0;pointer-events:none}
+.ox-link.has-room .ox-link-label,.ox-link:hover .ox-link-label,.ox-link.is-hot:not([data-hot-hide]) .ox-link-label{visibility:visible;opacity:1}
+.ox-link:hover .ox-link-line,.ox-link.is-hot .ox-link-line{stroke:var(--color-teal-600);stroke-width:2}
+.ox-arrow{fill:var(--ox-line)}
+@media (prefers-reduced-motion:no-preference){
+  .ox-node-label,.ox-link-label{transition:opacity .12s ease}
+  .ox-node-ring{transition:stroke .12s ease}
+}
+
+.ox-entity{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--border-default);border-radius:10px;background:var(--bg-surface);padding:.9rem 1.1rem 1.4rem}
+.ox-entity:focus-visible{outline-offset:-3px}
+.ox-head h2{margin:0 0 .45rem;font-size:1.2rem;overflow-wrap:anywhere}
+.ox-meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.3rem .8rem;margin:0 0 .6rem}
+.ox-meta dt{font-size:.72rem;color:var(--color-ink-muted);font-weight:600}
+.ox-meta dd{margin:0;overflow-wrap:anywhere}
+.ox-sec{margin:.9rem 0 0;padding-top:.7rem;border-top:1px solid var(--border-default)}
+.ox-sec h3{margin:0 0 .4rem;font-size:.95rem}
+.ox-group h4,.ox-class h4{margin:.6rem 0 .25rem;font-size:.84rem;font-weight:600}
+.ox-pred{font-family:var(--font-mono);font-size:.82rem}
+.ox-n{font-size:.72rem;color:var(--color-ink-muted);font-variant-numeric:tabular-nums;font-weight:500}
+.ox-chips{display:flex;flex-wrap:wrap;gap:.3rem;margin:0}
+.ox-chip{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--border-default);border-radius:999px;background:var(--bg-canvas);font-size:.76rem;padding:.08rem .5rem;overflow-wrap:anywhere}
+.ox-chip-role{font-family:var(--font-mono)}
+.ox-plain{list-style:none;margin:0;padding:0}
+.ox-plain>li{padding:.18rem 0;overflow-wrap:anywhere}
+.ox-plain>li.is-off{opacity:.72}
+.ox-edges{list-style:none;margin:0;padding:0}
+.ox-edge{padding:.4rem .55rem;margin:.25rem 0;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-canvas)}
+.ox-edge.is-off{opacity:.72;border-style:dashed}
+.ox-edge-main{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem}
+.ox-valid{font-size:.78rem;color:var(--color-ink-muted);font-variant-numeric:tabular-nums}
+.ox-en{display:inline-flex;align-items:center;gap:.3rem;color:var(--color-teal-600);text-decoration:none;font-weight:600;overflow-wrap:anywhere}
+.ox-en:hover{text-decoration:underline}
+.ox-badges{display:flex;flex-wrap:wrap;gap:.25rem;margin:.3rem 0 0}
+.ox-badge{display:inline-flex;align-items:center;gap:.25rem;border:1px solid currentColor;border-radius:6px;font-size:.74rem;padding:.02rem .4rem;background:var(--bg-surface);font-variant-numeric:tabular-nums}
+.ox-b-p{color:var(--status-approved)}
+.ox-b-a{color:var(--status-rejected)}
+.ox-b-n{color:var(--color-ink-muted);border-style:dashed}
+.ox-badgehelp li{display:flex;flex-wrap:wrap;gap:.3rem .5rem;align-items:baseline;font-size:.78rem;color:var(--color-ink-muted)}
+.ox-prov{margin:.35rem 0 0;font-size:.8rem}
+.ox-prov summary,.ox-class summary,.ve-onto-terms summary{cursor:pointer;font-weight:600}
+.ox-prov-none{margin:.3rem 0 0;font-size:.78rem;color:var(--color-ink-muted)}
+.ox-prov-rel h5{margin:.4rem 0 .1rem;font-size:.78rem}
+.ox-fc{font-size:.74rem;color:var(--color-ink-muted)}
+.ox-pl{color:var(--color-teal-600)}
+/* Belegzeilen je Aussagenreihe (Format 3): Wortlaut der jüngsten Fassung, Spanne und Sprung in die Lesesicht */
+.ox-bg>li.ox-bg-row{padding:.4rem 0;border-top:1px solid var(--border-default)}
+.ox-bg>li.ox-bg-row:first-child{border-top:0}
+.ox-bg-w{margin:0 0 .2rem;padding:0 0 0 .55rem;border-inline-start:3px solid var(--border-default);color:var(--color-ink);font-size:.8rem;overflow-wrap:anywhere}
+.ox-bg-head,.ox-bg-links,.ox-bg-w-gap,.ox-bg-gap{margin:.1rem 0;overflow-wrap:anywhere}
+.ox-bg-span{color:var(--color-ink-muted)}
+.ox-bg-read{font-weight:600}
+.ox-bg-links{font-size:.74rem}
+.ox-more{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.8rem 0 0}
+.ox-class{border:1px solid var(--border-default);border-radius:8px;padding:.4rem .6rem;margin:.35rem 0;background:var(--bg-canvas)}
+
+/* ------------------------------------------------------------------ Vorschaukarte und Schnellsuche */
+.ox-card{position:fixed;z-index:60;width:min(20rem,calc(100vw - 16px));border:1px solid var(--border-default);border-radius:10px;background:var(--bg-surface);color:var(--color-ink);box-shadow:0 10px 30px rgba(0,0,0,.22);padding:.7rem .85rem;font-size:.84rem}
+.ox-card[hidden]{display:none}
+.ox-card-h{margin:0 0 .15rem;font-size:1rem;overflow-wrap:anywhere}
+.ox-card-meta,.ox-card-ev,.ox-card-kbd{margin:.15rem 0;color:var(--color-ink-muted);font-size:.78rem;overflow-wrap:anywhere}
+.ox-card-edges{margin:.35rem 0;font-family:var(--font-mono);font-size:.78rem}
+.ox-card-acts{display:flex;gap:.4rem;margin:.5rem 0 .2rem}
+.ox-card-open{text-decoration:none}
+.ox-switch{width:min(36rem,calc(100vw - 24px));margin-top:12vh;border:1px solid var(--border-default);border-radius:12px;background:var(--bg-surface);color:var(--color-ink);padding:.6rem;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.ox-switch::backdrop{background:rgba(10,14,16,.45)}
+.ox-switch-q{width:100%;font:inherit;font-size:1rem;padding:.6rem .75rem;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-canvas);color:var(--color-ink)}
+.ox-switch-list{list-style:none;margin:.45rem 0 0;padding:0;max-height:min(50vh,24rem);overflow-y:auto}
+.ox-hit{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .5rem;align-items:center;padding:.4rem .55rem;border-radius:8px;cursor:pointer}
+.ox-hit .ox-glyph{grid-row:1 / span 2}
+.ox-hit-term{font-weight:600;overflow-wrap:anywhere}
+.ox-hit-alias{grid-column:2;font-size:.78rem;color:var(--color-ink-muted);overflow-wrap:anywhere}
+.ox-hit-meta{grid-column:2;font-size:.74rem;color:var(--color-ink-muted);font-family:var(--font-mono);overflow-wrap:anywhere}
+.ox-hit[aria-selected="true"]{background:var(--bg-subtle);box-shadow:inset 3px 0 0 var(--color-teal-600)}
+.ox-switch-hint{margin:.45rem .2rem .1rem;font-size:.76rem;color:var(--color-ink-muted)}
+
+/* ------------------------------------------------------------------ Änderungssätze */
+.ocs-bar{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:flex-end;margin:0 0 .6rem}
+.ocs-f{display:flex;flex-direction:column;gap:.15rem;font-size:.76rem;color:var(--color-ink-muted);font-weight:600;min-width:0}
+.ocs-check{flex-direction:row;align-items:center;gap:.35rem;font-size:.84rem;color:var(--color-ink);padding-bottom:.35rem}
+.ocs-chips{display:inline-flex;flex-wrap:wrap;gap:.3rem}
+.ocs-input{font:inherit;font-size:.86rem;padding:.36rem .55rem;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-surface);color:var(--color-ink);width:min(17rem,100%)}
+.ocs-count{margin:0 0 .5rem;font-size:.82rem;color:var(--color-ink-muted)}
+.ocs-group{border:1px solid var(--border-default);border-radius:10px;background:var(--bg-surface);margin:0 0 .7rem;overflow:hidden}
+.ocs-head{padding:.6rem .9rem .45rem}
+.ocs-head h3{margin:0;font-size:1rem;overflow-wrap:anywhere}
+.ocs-sub{margin:.2rem 0 0;font-size:.8rem;color:var(--color-ink-muted);overflow-wrap:anywhere}
+.ocs-tablewrap{overflow-x:auto;max-width:100%}
+.ocs-table{width:100%;border-collapse:collapse;font-size:.84rem}
+.ocs-table th,.ocs-table td{padding:.32rem .6rem;border-top:1px solid var(--border-default);text-align:start;vertical-align:middle;white-space:nowrap}
+.ocs-table thead th{font-size:.74rem;color:var(--color-ink-muted);font-weight:600;background:var(--bg-canvas)}
+.ocs-table .ocs-num{text-align:end;font-variant-numeric:tabular-nums}
+.ocs-num span[aria-hidden]{color:var(--color-ink-muted);margin-inline-end:.1rem}
+.ocs-total{font-weight:700}
+.ocs-link{color:var(--color-teal-600);font-weight:600;text-decoration:none}
+.ocs-link:hover{text-decoration:underline}
+.ocs-barcell{width:34%;min-width:7rem}
+.ocs-barwrap{display:flex;gap:2px;height:.6rem;min-width:.5rem}
+.ocs-seg{display:block;min-width:2px;flex-basis:0}
+.ocs-seg:first-child{border-start-start-radius:4px;border-end-start-radius:4px}
+.ocs-seg:last-child{border-start-end-radius:4px;border-end-end-radius:4px}
+.ocs-seg-added{background:var(--status-approved)}
+.ocs-seg-removed{background:var(--status-rejected)}
+.ocs-seg-changed{background:var(--status-candidate)}
+.ocs-seg-moved{background:var(--status-trace)}
+.ocs-key{display:inline-block;width:.55rem;height:.55rem;border-radius:2px;margin-inline-end:.3rem}
+.ocs-rename td{font-size:.78rem;color:var(--color-ink-muted);background:var(--bg-canvas);white-space:normal;overflow-wrap:anywhere}
+
+/* ------------------------------------------------------------------ schmal: Entitätsseite zuerst, Graph darunter */
+@media (max-width:899px){
+  .ox-main{display:flex;flex-direction:column;height:auto;min-height:0}
+  .ox-entity{order:1;overflow:visible;overflow-x:hidden;padding:.7rem .75rem 1rem}
+  .ox-graph{order:2;height:22rem}
+  .ox-find{flex:1 1 100%}
+  .ox-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ocs-f{flex:1 1 9rem}
+  .ocs-input{width:100%}
+  .ocs-table th,.ocs-table td{padding:.3rem .45rem}
+}
+@media (forced-colors:active){
+  .ox-node-mark,.ocs-seg{forced-color-adjust:none}
+}

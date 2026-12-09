@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>autodocs — Specification &amp; Architecture Documentation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="alternate" hreflang="de" href="./de/" />
+  <link rel="alternate" hreflang="en" href="./en/" />
+  <link rel="alternate" hreflang="es" href="./es/" />
+  <link rel="alternate" hreflang="pt" href="./pt/" />
+  <link rel="alternate" hreflang="fr" href="./fr/" />
+  <link rel="alternate" hreflang="ru" href="./ru/" />
+  <link rel="alternate" hreflang="ar" href="./ar/" />
+  <link rel="alternate" hreflang="hi" href="./hi/" />
+  <link rel="alternate" hreflang="ko" href="./ko/" />
+  <link rel="alternate" hreflang="zh" href="./zh/" />
+  <link rel="alternate" hreflang="nl" href="./nl/" />
+  <link rel="alternate" hreflang="id" href="./id/" />
+  <link rel="alternate" hreflang="bn" href="./bn/" />
+  <link rel="alternate" hreflang="ja" href="./ja/" />
+  <link rel="alternate" hreflang="he" href="./he/" />
+  <link rel="alternate" hreflang="x-default" href="./de/" />
+  <link rel="stylesheet" href="style.css">
+  <script>
+  (function() {
+    var SUPPORTED = ["de", "en", "es", "pt", "fr", "ru", "ar", "hi", "ko", "zh", "nl", "id", "bn", "ja", "he"];
+    function matchLang(tag) {
+      if (!tag || typeof tag !== "string") return null;
+      var norm = tag.trim().toLowerCase().replace(/_/g, "-");
+      if (!norm) return null;
+      if (SUPPORTED.indexOf(norm) !== -1) return norm;
+      var code = norm.split("-")[0];
+      return SUPPORTED.indexOf(code) !== -1 ? code : null;
+    }
+    function pickLang(base) {
+      try {
+        var r = new URL(document.referrer);
+        if (r.origin === window.location.origin && r.pathname.indexOf(base) === 0) {
+          var seg = r.pathname.slice(base.length).split("/")[0];
+          if (SUPPORTED.indexOf(seg) !== -1) return seg;
+        }
+      } catch (e) {}
+      try {
+        var saved = matchLang(localStorage.getItem("autodocs_user_lang"));
+        if (saved) return saved;
+      } catch (e) {}
+      var nav = [];
+      try { nav = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; } catch (e) {}
+      for (var i = 0; i < nav.length; i++) {
+        var code = matchLang(nav[i]);
+        if (code) return code;
+      }
+      return "de";
+    }
+    window.location.replace("./" + pickLang(window.location.pathname.replace(/[^/]*$/, "")) + "/");
+  })();
+  </script>
+</head>
+<body style="font-family:sans-serif; text-align:center; padding: 4rem 1rem;">
+  <h1>autodocs</h1>
+  <p>Select language / Sprache wählen:</p>
+  <p>
+    <a href="./de/index.html">Deutsch</a> ·
+    <a href="./en/index.html">English</a> ·
+    <a href="./es/index.html">Español</a> ·
+    <a href="./pt/index.html">Português</a> ·
+    <a href="./fr/index.html">Français</a> ·
+    <a href="./ru/index.html">Русский</a> ·
+    <a href="./ar/index.html">العربية</a> ·
+    <a href="./hi/index.html">हिन्दी</a> ·
+    <a href="./ko/index.html">한국어</a> ·
+    <a href="./zh/index.html">中文</a> ·
+    <a href="./nl/index.html">Nederlands</a> ·
+    <a href="./id/index.html">Bahasa Indonesia</a> ·
+    <a href="./bn/index.html">বাংলা</a> ·
+    <a href="./ja/index.html">日本語</a> ·
+    <a href="./he/index.html">עברית</a>
+  </p>
+</body>
+</html>

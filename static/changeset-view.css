@@ -1,0 +1,257 @@
+/* changeset-view.css — Änderungsansicht im Reiter Änderungssätze (static/changeset-view.js, K-ABLG-17).
+   Farben aus tokens.css und eigenen Variablen je Thema; Text auf Markierungen hält ≥ 4,5:1 in hell und dunkel.
+   Die Schriften der AUTOSAR-PDFs je Dokumentfassung stehen in changeset-view-stil.css (aus dem Stilprofil erzeugt). */
+.cv-view {
+  --cv-line: var(--border-default, #c9cdca);
+  --cv-chrome: var(--bg-surface, #ffffff);
+  --cv-ink: var(--color-ink, #172126);
+  --cv-muted: var(--color-ink-muted, #566269);
+  --cv-focus: #0b57d0;
+  --cv-pair-bg: rgba(37, 99, 235, .13);
+  --cv-hover-bg: rgba(37, 99, 235, .07);
+  --cv-changed: #b45309;
+  --cv-added: #15803d;
+  --cv-removed: #b91c1c;
+  --cv-moved: #7e22ce;
+  --cv-unpaired: #6b7280;
+  --cv-w-changed: #fde68a;
+  --cv-w-added: #bbf7d0;
+  --cv-w-removed: #fecaca;
+  --cv-k-added-bg: rgba(34, 197, 94, .18);
+  --cv-k-removed-bg: rgba(239, 68, 68, .16);
+  --cv-st-hit: rgba(124, 58, 237, .14);
+  --cv-tip-bg: #0f172a;
+  --cv-tip-fg: #f8fafc;
+  --cv-tip-link: #bfdbfe;
+  --cv-head-bg: #0f6f74;
+  --cv-head-ink: #ffffff;
+  --cv-foreign-bg: #fdf0c4;
+  --cv-foreign-ink: #3d2e00;
+  color: var(--cv-ink);
+}
+[data-theme="dark"] .cv-view {
+  --cv-focus: #8ab4f8;
+  --cv-pair-bg: rgba(96, 165, 250, .20);
+  --cv-hover-bg: rgba(96, 165, 250, .10);
+  --cv-changed: #fbbf24;
+  --cv-added: #4ade80;
+  --cv-removed: #f87171;
+  --cv-moved: #c084fc;
+  --cv-unpaired: #9ca3af;
+  --cv-w-changed: #713f12;
+  --cv-w-added: #14532d;
+  --cv-w-removed: #7f1d1d;
+  --cv-k-added-bg: rgba(34, 197, 94, .20);
+  --cv-k-removed-bg: rgba(239, 68, 68, .22);
+  --cv-st-hit: rgba(167, 139, 250, .22);
+  --cv-tip-bg: #e5e7eb;
+  --cv-tip-fg: #0f172a;
+  --cv-tip-link: #1e3a8a;
+  --cv-head-bg: #12484c;
+  --cv-head-ink: #e8eeef;
+  --cv-foreign-bg: #4a3b0b;
+  --cv-foreign-ink: #fff3cc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cv-view {
+    --cv-focus: #8ab4f8;
+    --cv-pair-bg: rgba(96, 165, 250, .20);
+    --cv-hover-bg: rgba(96, 165, 250, .10);
+    --cv-changed: #fbbf24;
+    --cv-added: #4ade80;
+    --cv-removed: #f87171;
+    --cv-moved: #c084fc;
+    --cv-unpaired: #9ca3af;
+    --cv-w-changed: #713f12;
+    --cv-w-added: #14532d;
+    --cv-w-removed: #7f1d1d;
+    --cv-k-added-bg: rgba(34, 197, 94, .20);
+    --cv-k-removed-bg: rgba(239, 68, 68, .22);
+    --cv-st-hit: rgba(167, 139, 250, .22);
+    --cv-tip-bg: #e5e7eb;
+    --cv-tip-fg: #0f172a;
+    --cv-tip-link: #1e3a8a;
+    --cv-head-bg: #12484c;
+    --cv-head-ink: #e8eeef;
+    --cv-foreign-bg: #4a3b0b;
+    --cv-foreign-ink: #fff3cc;
+  }
+}
+/* Kopf in zwei umbrechenden Zeilen: Rückweg und Titel; Zahlen, Legende und Tasten. */
+.cv-head, .cv-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem 1rem; }
+.cv-crumb { margin: 0; font-size: .9rem; }
+.cv-title { font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
+.cv-counts, .cv-keys, .cv-status { margin: .1rem 0; font-size: .86rem; }
+.cv-keys, .cv-status { color: var(--cv-muted); }
+.cv-status:empty { display: none; }
+.cv-legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; list-style: none; margin: .1rem 0; padding: 0; font-size: .86rem; }
+.cv-legend li { padding-inline-start: .55rem; border-inline-start: 4px solid var(--cv-line); }
+.cv-legend .lk-changed { border-color: var(--cv-changed); }
+.cv-legend .lk-added { border-color: var(--cv-added); }
+.cv-legend .lk-removed { border-color: var(--cv-removed); }
+.cv-legend .lk-moved { border-color: var(--cv-moved); }
+.cv-legend .lk-unpaired { border-inline-start-style: dashed; border-color: var(--cv-unpaired); }
+.cv-legend .lk-pair { border-inline-start: 0; padding-inline: .3rem; background: var(--cv-pair-bg); outline: 2px solid var(--cv-focus); outline-offset: -2px; border-radius: 2px; }
+/* Höhe aus dem Platz unter Kopf, Beschreibung, Reitern, Legende und Filterband (PairView.fit setzt --cv-fit). */
+.cv-viewer {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 15rem; gap: .75rem; margin-top: .4rem;
+  height: var(--cv-fit, calc(100vh - 7rem)); min-height: 16rem;
+}
+.cv-col[data-side="from"] { grid-column: 1; }
+.cv-col[data-side="to"] { grid-column: 2; }
+.cv-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--cv-chrome); border: 1px solid var(--cv-line); border-radius: 8px; }
+.cv-colhead { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .35rem .6rem; border-bottom: 1px solid var(--cv-line); font-size: .85rem; }
+.cv-colhead .cv-shows { font-weight: 700; }
+.cv-colhead { background: var(--cv-head-bg); color: var(--cv-head-ink); border-radius: 7px 7px 0 0; }
+.cv-colhead.is-foreign { background: var(--cv-foreign-bg); color: var(--cv-foreign-ink); }
+.cv-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; }
+/* Nebeneinander rollt das Rad am Ende einer Spalte nicht die Seite weiter. */
+@media (min-width: 44.01rem) { .cv-scroll { overscroll-behavior: contain; } }
+.cv-scroll:focus { outline: none; }
+.cv-pad { height: 30vh; }
+.cv-doc { padding: 0 1.1rem; color: var(--cv-fg, var(--cv-ink)); background: var(--cv-bg, transparent); line-height: 1.45; }
+.cv-doc p, .cv-doc figure, .cv-doc table, .cv-doc div.cv-u { margin: 0 0 .6em; }
+.cv-doc [class^="cv-h"] { margin: .9em 0 .45em; line-height: 1.3; }
+.cv-table { border-collapse: collapse; width: 100%; }
+.cv-table td, .cv-table th { padding: .15em .35em; vertical-align: top; text-align: left; border: 1px solid var(--cv-border, var(--cv-line)); }
+/* Lange Kennungslisten: eine Anforderungskennung bleibt ganz (inline-block: der Umbruch fällt zwischen die Kennungen)
+   und bricht erst, wenn sie allein breiter als die Spalte ist, nach ihren Unterstrichen um (<wbr> aus
+   changeset-view-dom.js), statt die Tabelle über die Spalte hinaus zu verbreitern (sonst läge die rechte Kante der
+   Zeile samt Rahmen außerhalb der Spalte); nur Kennungen mit einem Teil über 16 Zeichen (cv-req-long) dürfen auch in
+   sich umbrechen. */
+.cv-table .cv-req { display: inline-block; overflow-wrap: break-word; }
+.cv-table .cv-req-long { overflow-wrap: anywhere; }
+.cv-table th { background: var(--cv-head-fill, rgba(127, 127, 127, .12)); }
+.cv-wait { color: var(--cv-muted); }
+.cv-missing { display: block; font-style: italic; color: var(--cv-muted); }
+.cv-fig { margin: 0 0 .6em; }
+.cv-fig-img { min-height: 120px; margin: 0 auto; max-width: 100%; }
+.cv-fig-img > img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.cv-fig-ph { display: block; border: 1px dashed var(--cv-line); padding: .4em .6em; font-style: italic; font-size: .85em; color: var(--cv-muted); }
+.cv-cap { text-align: center; }
+.cv-u { position: relative; scroll-margin: 30vh 0; }
+.cv-t { cursor: pointer; }
+.cv-k-changed { box-shadow: -6px 0 0 -2px var(--cv-changed); }
+.cv-k-added { box-shadow: -6px 0 0 -2px var(--cv-added); }
+.cv-k-removed { box-shadow: -6px 0 0 -2px var(--cv-removed); }
+.cv-k-moved { box-shadow: -6px 0 0 -2px var(--cv-moved); }
+.cv-k-unpaired:not(tr)::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; border-left: 2px dashed var(--cv-unpaired); }
+/* Tabellenzeilen: Leiste der Art in der ersten Zelle, je Art in ihrer Farbe. */
+tr.cv-k-changed { --cv-kbar: var(--cv-changed); }
+tr.cv-k-added { --cv-kbar: var(--cv-added); }
+tr.cv-k-removed { --cv-kbar: var(--cv-removed); }
+tr.cv-k-moved { --cv-kbar: var(--cv-moved); }
+tr.cv-k-unpaired > td:first-child { box-shadow: inset 2px 0 0 0 var(--cv-unpaired); }
+tr.cv-k-changed > td:first-child, tr.cv-k-added > td:first-child, tr.cv-k-removed > td:first-child,
+tr.cv-k-moved > td:first-child { box-shadow: inset 4px 0 0 0 var(--cv-kbar); }
+.cv-st-hit { background: var(--cv-st-hit); }
+.cv-cur-added { background: var(--cv-k-added-bg); }
+.cv-cur-removed { background: var(--cv-k-removed-bg); }
+/* Cursor und Gegenstück in derselben Form (cv-pair): Fläche und 2-px-Linie, für Satz, Einheit und Tabellenzeile.
+   Der Cursor selbst hat keine eigene Form; aria-current und die Kontextkarte nennen ihn, die Tastatur zeigt
+   :focus-visible. */
+.cv-pair:not(tr), .cv-hover:not(tr) {
+  background-color: var(--cv-pair-bg); outline: 2px solid var(--cv-focus); outline-offset: 1px; border-radius: 2px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.cv-hover:not(.cv-pair):not(tr) { background-color: var(--cv-hover-bg); outline: 1px dashed var(--cv-focus); }
+/* Tabellenzeile: der Rahmen liegt in den Zellen, ohne outline am <tr> (WebKit zeichnet sie dort nur teilweise): oben
+   und unten an jeder Zelle, links an der ersten, rechts an der letzten, alle vier Kanten an einer einzigen Zelle. Er
+   liegt als ::after über dem Zellinhalt, damit Wortmarken (Unterstrich, Fläche) ihn nicht verdecken; die Leiste der Art
+   steht innen neben der linken Kante. Fläche und Linie kommen aus --cv-row-fill und --cv-row-line. */
+tr.cv-pair, tr.cv-hover, tr.cv-t:focus-visible { --cv-row-line: var(--cv-focus); --cv-row-fill: var(--cv-pair-bg); }
+tr.cv-hover:not(.cv-pair) { --cv-row-fill: var(--cv-hover-bg); }
+tr.cv-t:focus-visible:not(.cv-pair):not(.cv-hover) { --cv-row-fill: transparent; }
+tr.cv-pair > td, tr.cv-pair > th, tr.cv-hover > td, tr.cv-hover > th, tr.cv-t:focus-visible > td {
+  --cv-row-tb: inset 0 2px 0 var(--cv-row-line), inset 0 -2px 0 var(--cv-row-line);
+  --cv-row-left: inset 2px 0 0 var(--cv-row-line), inset 5px 0 0 var(--cv-kbar, transparent);
+  background-color: var(--cv-row-fill); position: relative;
+}
+tr.cv-pair > td::after, tr.cv-pair > th::after, tr.cv-hover > td::after, tr.cv-hover > th::after,
+tr.cv-t:focus-visible > td::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: var(--cv-row-tb);
+}
+tr.cv-pair > td:first-child::after, tr.cv-pair > th:first-child::after, tr.cv-hover > td:first-child::after,
+tr.cv-hover > th:first-child::after, tr.cv-t:focus-visible > td:first-child::after { box-shadow: var(--cv-row-left), var(--cv-row-tb); }
+tr.cv-pair > td:last-child::after, tr.cv-pair > th:last-child::after, tr.cv-hover > td:last-child::after,
+tr.cv-hover > th:last-child::after, tr.cv-t:focus-visible > td:last-child::after {
+  box-shadow: inset -2px 0 0 var(--cv-row-line), var(--cv-row-tb);
+}
+tr.cv-pair > td:only-child::after, tr.cv-pair > th:only-child::after, tr.cv-hover > td:only-child::after,
+tr.cv-hover > th:only-child::after, tr.cv-t:focus-visible > td:only-child::after {
+  box-shadow: var(--cv-row-left), inset -2px 0 0 var(--cv-row-line), var(--cv-row-tb);
+}
+.cv-t:focus:not(.cv-pair):not(.cv-hover) { outline: none; }
+/* Kein Fokusring des Browsers am <tr> (WebKit zeichnet ihn über den Zellrahmen); die Zeile zeigt Fokus über ihre Zellen. */
+tr.cv-t:focus, tr.cv-t:focus-visible { outline: none; }
+.cv-t:focus-visible:not(.cv-pair):not(tr) { outline: 2px dashed var(--cv-focus); outline-offset: 2px; }
+/* Stelle einer eingefügten oder entfernten Tabellenzeile in der Gegentabelle: Balken zwischen den Zeilen. Der Zellrahmen
+   des Dokumentstils (.cv-doc[data-style=…] .cv-table td in changeset-view-stil.css, Spezifität 0,3,1) darf ihn nicht
+   überschreiben: die zweite Form trägt 0,4,2; im eingeklappten Rahmen gewinnt dann die breitere Kante (4 px). */
+.cv-table tr.cv-zbar > td, .cv-doc[data-style] .cv-table tr.cv-zbar > td {
+  height: 0; padding: 0; border: 0; border-top: 4px solid var(--cv-removed);
+}
+.cv-table tr.cv-zbar.cv-bar-ins > td, .cv-doc[data-style] .cv-table tr.cv-zbar.cv-bar-ins > td { border-top-color: var(--cv-added); }
+/* Stelle eines eingefügten oder entfernten Satzes im Gegenüber (ohne Gegenstück-Satz). */
+.cv-sbar { display: inline-block; width: .5em; height: 1.15em; margin: 0 3px; vertical-align: text-bottom; }
+div.cv-sbar { display: block; width: auto; height: .35em; margin: .2em 0; }
+/* Eingefügte, entfernte und geänderte Wörter als zusammenhängende Spanne: Fläche und Strich (Unterstrich, Durchstrich,
+   gepunktet), über Zeilen hinweg je Zeile abgeschlossen. */
+mark.cv-w {
+  color: inherit; background: none; padding: 0; text-decoration-thickness: 2px; text-underline-offset: .2em;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+mark.cv-w-changed { background: var(--cv-w-changed); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--cv-changed); }
+mark.cv-w-added { background: var(--cv-w-added); text-decoration-line: underline; text-decoration-style: solid; text-decoration-color: var(--cv-added); }
+mark.cv-w-removed { background: var(--cv-w-removed); text-decoration-line: line-through; text-decoration-style: solid; text-decoration-color: var(--cv-removed); }
+mark.cv-w.cv-w-whole { text-decoration-line: none; }
+.cv-bar { display: inline-block; width: 3px; height: 1.15em; margin: 0 1px; vertical-align: text-bottom; background: var(--cv-removed); }
+.cv-bar.cv-bar-ins { background: var(--cv-added); }
+.cv-gapmark { display: block; height: 0; border-top: 4px solid var(--cv-removed); margin: .2em 0; }
+.cv-gapmark.cv-bar-ins { border-top-color: var(--cv-added); }
+.cv-tip {
+  grid-column: 3; align-self: start; min-width: 0; max-height: 100%; overflow: auto; background: var(--cv-tip-bg); color: var(--cv-tip-fg);
+  font-size: .82rem; line-height: 1.35; padding: .55rem .7rem; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+}
+.cv-tip[hidden] { display: block; visibility: hidden; }
+.cv-tip a, .cv-tip .cv-linkbtn { color: var(--cv-tip-link); }
+.cv-tip .cv-linkbtn { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.cv-tip a:focus, .cv-tip button:focus { outline: 2px solid var(--cv-tip-link); outline-offset: 2px; }
+.cv-tip-close { float: inline-end; background: none; border: 0; color: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; min-width: 1.6rem; min-height: 1.6rem; }
+.cv-tip-h { font-size: .92rem; margin: 0 0 .3rem; overflow-wrap: anywhere; }
+.cv-tip-kind { display: inline-block; margin-inline-end: .35rem; padding-inline-start: .35rem; border-inline-start: 4px solid currentColor; }
+.cv-tip-dl { margin: .2rem 0; display: grid; grid-template-columns: auto 1fr; gap: .1rem .45rem; }
+.cv-tip-dl dt { opacity: .8; }
+.cv-tip-dl dd { margin: 0; overflow-wrap: anywhere; }
+.cv-tip-links { display: flex; flex-wrap: wrap; gap: .3rem .7rem; margin: .35rem 0 0; }
+.cv-recs-list { list-style: none; padding: 0; margin: .2rem 0; }
+.cv-recs-list li { margin: .25rem 0; padding-top: .2rem; border-top: 1px solid rgba(148, 163, 184, .45); }
+.cv-rec-text { display: block; white-space: pre-line; max-height: 7.5em; overflow: auto; }
+@media (max-width: 75rem) {
+  .cv-viewer { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cv-tip { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; margin: 0 !important; max-height: 42vh; border-radius: 8px 8px 0 0; }
+  .cv-tip[hidden] { display: none; }
+}
+@media (max-width: 44rem) {
+  .cv-viewer { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .cv-col[data-side] { grid-column: 1; max-height: 70vh; }
+}
+@media (prefers-reduced-motion: reduce) { .cv-scroll { scroll-behavior: auto; } }
+
+/* Anforderungsfilter cr (Konzept D, D-10): Band über den Spalten, Zielstellen gestrichelt umrandet. */
+.cv-reqband {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: .3rem 0 0; padding: .2rem .6rem;
+  border: 1px solid var(--cv-line); border-inline-start: 4px solid var(--cv-focus); border-radius: 6px;
+  background: var(--cv-chrome); color: var(--cv-ink); font-size: .86rem;
+}
+.cv-reqband[hidden] { display: none; }
+.cv-reqband-text { overflow-wrap: anywhere; }
+.cv-req-hit:not(.cv-pair):not(.cv-hover) { outline: 1px dashed var(--cv-focus); outline-offset: 1px; }
+.cv-reqband .ve-btn { padding-block: .15rem; font-size: .84rem; }
+
+/* Paarmodus (Ansicht offen): Beschreibung, Abstände und Fußzeile knapp, damit die Spalten Platz haben. */
+main:has(.ocs-pair:not([hidden]) .cv-view) > .ve-hero { padding-block: .3rem; margin-bottom: .45rem; }
+main:has(.ocs-pair:not([hidden]) .cv-view) > .ve-hero h1 { font-size: 1rem; margin: 0; }
+main:has(.ocs-pair:not([hidden]) .cv-view) > .ve-hero p { display: none; }
+main:has(.ocs-pair:not([hidden]) .cv-view) { padding-bottom: .5rem; }
+body:has(.ocs-pair:not([hidden]) .cv-view) > footer { margin-top: .5rem; }

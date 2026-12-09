@@ -1,0 +1,896 @@
+/* versions-explorer.css — Stile für den Versions- & Provenienz-Explorer.
+ * Enthält responsive Layout- und Darstellungskomponenten für Schaubild- & Snippet-Screenshots.
+ */
+
+.ve-odrag { cursor: grab; user-select: none; padding: 0 .2rem; color: var(--color-muted, #64748b); font-weight: 700; }
+.ve-oblock-g { display: inline-flex; align-items: center; gap: .2rem; }
+.ve-oblock-g.is-drop { outline: 2px solid var(--color-teal-600, #0f766e); outline-offset: 2px; }
+.ve-gmove, .ve-gdir { font: inherit; font-size: .75rem; line-height: 1; padding: .15rem .35rem; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--bg-surface, #fff); cursor: pointer; }
+.ve-gmove:disabled { opacity: .35; cursor: default; }
+.ve-prov { list-style: none; margin: 0; padding: 0; }
+.ve-prov li { margin: 0 0 .15rem; }
+.ve-content-mode { margin-inline-start: .4rem; }
+
+/* Snippet-Screenshots (optimiert für vertikal gestitchte, hohe Bilder) */
+.ve-snipbig {
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-canvas, #ffffff);
+  margin: 0 0 1rem;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.ve-snipbig-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--bg-subtle, #f8fafc);
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
+}
+
+.ve-snipbig-toggle {
+  font-size: 0.76rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.ve-snipbig figcaption { padding: .45rem .6rem; overflow-wrap: anywhere; }
+.ve-digest { overflow-wrap: anywhere; }
+.ve-record-fields { width: 100%; border-collapse: collapse; white-space: normal; }
+.ve-record-fields th, .ve-record-fields td { padding: .35rem .65rem; text-align: start; vertical-align: top; }
+.ve-record-fields > tbody > tr > th { width: 25%; }
+
+.ve-snipbig-frame {
+  max-height: 480px;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 0.5rem;
+  text-align: center;
+  background: var(--bg-canvas, #ffffff);
+  scrollbar-width: thin;
+}
+
+.ve-snipbig.is-expanded .ve-snipbig-frame {
+  max-height: none;
+  overflow: visible;
+}
+
+.ve-snipbig-link {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.ve-snipbig-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.ve-snipbig.is-expanded .ve-snipbig-img {
+  max-width: 100%;
+  width: auto;
+}
+
+/* Revisions-Zeitachse: Screenshot-Kennzeichnung */
+.ve-epoch-shot {
+  margin-top: 0.35rem;
+}
+
+.ve-shot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--color-teal-700, #0f766e);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ve-shot-badge:hover {
+  background: var(--color-teal-600, #0d9488);
+  color: #ffffff;
+  border-color: var(--color-teal-600, #0d9488);
+}
+
+.ve-shot-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+/* Dark Mode Support */
+html[data-theme="dark"] .ve-snipbig,
+[data-theme="dark"] .ve-snipbig {
+  border-color: #334155;
+  background: #0f172a;
+}
+
+html[data-theme="dark"] .ve-snipbig-bar,
+[data-theme="dark"] .ve-snipbig-bar {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+html[data-theme="dark"] .ve-snipbig-frame,
+[data-theme="dark"] .ve-snipbig-frame {
+  background: #0f172a;
+}
+
+html[data-theme="dark"] .ve-shot-badge,
+[data-theme="dark"] .ve-shot-badge {
+  background: #134e4a;
+  color: #5eead4;
+  border-color: #0d9488;
+}
+
+html[data-theme="dark"] .ve-shot-badge:hover,
+[data-theme="dark"] .ve-shot-badge:hover {
+  background: #0d9488;
+  color: #ffffff;
+}
+
+/* Q-tab answer bar (role from the Worker). Compact density tightens it; start/end keep RTL. */
+.ve-qa {
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-subtle, #f8fafc);
+}
+.ve-qa h3 { margin: 0 0 0.4rem; font-size: 0.92rem; }
+.ve-qa-outcomes, .ve-qa-row { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.ve-qa-row { margin-top: 0.45rem; }
+.ve-qa-outcomes button, .ve-qa-send, .ve-qa-dismiss, .ve-qa-rank {
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-default, #cbd5e1);
+  background: var(--bg-surface, #fff);
+  color: inherit;
+  cursor: pointer;
+}
+.ve-qa-outcomes button[aria-pressed="true"], .ve-qa-dismiss[aria-pressed="true"] {
+  background: var(--color-teal-600, #0d9488);
+  color: #fff;
+  border-color: transparent;
+}
+.ve-qa label { display: block; font-size: 0.78rem; margin: 0.45rem 0 0.15rem; }
+.ve-qa input, .ve-qa textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-default, #cbd5e1);
+  background: var(--bg-canvas, #fff);
+  color: inherit;
+}
+.ve-qa textarea { min-height: 2.6rem; resize: vertical; }
+.ve-qa-pending { margin: 0.35rem 0 0; font-size: 0.82rem; }
+.ve-qa-suggest, .ve-qa-chips { list-style: none; margin: 0.2rem 0 0; padding: 0; }
+.ve-qa-suggest { max-height: 8rem; overflow: auto; }
+.ve-qa-suggest button, .ve-qa-chips button {
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.ve-qa-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.ve-qa-chips li { border: 1px solid var(--border-default, #cbd5e1); border-radius: 999px; padding: 0 0.4rem; }
+html[data-density="compact"] .ve-qa { padding: 0.28rem 0.4rem; }
+html[data-density="compact"] .ve-qa h3 { font-size: 0.78rem; margin-bottom: 0.15rem; }
+html[data-density="compact"] .ve-qa-outcomes button,
+html[data-density="compact"] .ve-qa-send,
+html[data-density="compact"] .ve-qa-dismiss,
+html[data-density="compact"] .ve-qa-rank { font-size: 0.72rem; padding: 0.1rem 0.35rem; }
+html[data-density="compact"] .ve-qa textarea { min-height: 1.7rem; }
+html[data-theme="dark"] .ve-qa { background: #1e293b; border-color: #334155; }
+
+/* Aussagen-Regionen (schwebende Box). Wortboxen bleiben Bild; die Fläche liegt darüber. */
+.ve-shot { position: relative; }
+.ve-wordbox {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: rgba(250, 204, 21, .38);
+  border: 1px solid rgba(180, 83, 9, .55);
+  border-radius: 2px;
+}
+.ve-st-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.ve-st-hit {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+  min-width: 24px;
+  min-height: 24px;
+}
+.ve-st-hit:hover,
+.ve-st-hit[aria-expanded="true"] {
+  background: rgba(13, 148, 136, .18);
+}
+.ve-st-hit:focus {
+  outline: 2px solid var(--color-teal-600, #0d9488);
+  outline-offset: 2px;
+}
+.ve-st-hit.ve-st-list {
+  position: static;
+  display: block;
+  width: 100%;
+  padding: .35rem .55rem;
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 8px;
+  background: var(--bg-surface, #fff);
+}
+.ve-st-gaplist {
+  list-style: none;
+  margin: .4rem .6rem .6rem;
+  padding: 0;
+}
+.ve-st-gaplist li { margin: 0 0 .35rem; }
+/* tab=st ohne Aussagenfamilie: die Fundstelle, von der der Aussagen-Link kommt, steht zuerst (Befund 1207b) */
+.ve-st-places .ve-st-from > a { font-weight: 600; }
+.ve-st-box {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow: auto;
+  padding: .75rem .9rem;
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-surface, #fff);
+  color: inherit;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+.ve-st-box[hidden] { display: none !important; }
+.ve-st-word { min-height: 2.75rem; margin: 0 0 .35rem; }
+.ve-st-box p { margin: .25rem 0; }
+.ve-st-links a,
+.ve-st-sheet-links a { margin-inline-end: .7rem; }
+.ve-untranslated {
+  font-style: italic;
+  background: rgba(250, 204, 21, .35);
+}
+@media (max-width: 640px) {
+  .ve-st-box {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    max-height: 45vh;
+    border-radius: 12px 12px 0 0;
+  }
+}
+html[data-theme="dark"] .ve-st-box,
+[data-theme="dark"] .ve-st-box {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+html[data-theme="dark"] .ve-st-hit.ve-st-list,
+[data-theme="dark"] .ve-st-hit.ve-st-list {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .ve-untranslated,
+[data-theme="dark"] .ve-untranslated {
+  background: #3f2d16;
+}
+html[data-theme="dark"] .ve-wordbox,
+[data-theme="dark"] .ve-wordbox {
+  background: rgba(250, 204, 21, .22);
+  border-color: rgba(253, 224, 71, .55);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 899px) {
+  .ve-snipbig-frame {
+    max-height: 360px;
+    padding: 0.25rem;
+  }
+}
+
+/* Document tab (Feedback 03.12.: Liste 2.900 px breit): sechs Spalten fester Breite, verwandte Felder als Paar
+   übereinander (Titel/Dateiname, Release/Plattform, Dokumentart/Web-Dokumentart, Arbeitsgruppe/im Bestand),
+   Text bricht um. Der Scrollkasten bleibt nur als Sicherheitsnetz; unter 760 px werden die Zeilen zu Blöcken. */
+.ve-doc-panel {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+.ve-doc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.ve-doc-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.ve-doc-filter select,
+.ve-doc-filter input {
+  max-width: 100%;
+  min-width: 0;
+}
+.ve-doc-scroll {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ve-doc-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+.ve-doc-table th,
+.ve-doc-table td {
+  padding: 0.4rem 0.5rem;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.ve-doc-table td { font-size: 0.9rem; }
+.ve-doc-table thead th { font-size: 0.8rem; line-height: 1.25; vertical-align: bottom; }
+.ve-doc-table thead th:nth-child(1) { width: 31%; }
+.ve-doc-table thead th:nth-child(2) { width: 9%; }
+.ve-doc-table thead th:nth-child(3) { width: 11%; }
+.ve-doc-table thead th:nth-child(4) { width: 11%; }
+.ve-doc-table thead th:nth-child(5) { width: 20%; }
+.ve-doc-table thead th:nth-child(6) { width: 18%; }
+.ve-doc-sort {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  text-align: start;
+}
+.ve-doc-table thead .ve-doc-sort { display: block; font-weight: 700; }
+.ve-doc-table thead .ve-doc-sort + .ve-doc-sort { font-weight: 500; color: var(--color-ink-muted); margin-top: 0.1rem; }
+.ve-doc-sort:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-doc-sub { display: block; font-size: 0.8rem; color: var(--color-ink-muted); margin-top: 0.1rem; }
+.ve-doc-file { font-family: var(--font-mono); font-size: 0.76rem; }
+.ve-doc-link { display: block; }
+.ve-doc-group th { background: var(--bg-subtle, #f8fafc); white-space: normal; }
+.ve-doc-count, .ve-doc-groupnote, .ve-doc-gap { max-width: 100%; overflow-wrap: anywhere; }
+.ve-doc-more { margin: 0.5rem 0; }
+@media (max-width: 760px) {
+  .ve-doc-table, .ve-doc-table thead, .ve-doc-table tbody, .ve-doc-table tr, .ve-doc-table td, .ve-doc-table th { display: block; width: auto; }
+  .ve-doc-table thead tr { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border-default, #e2e8f0); }
+  .ve-doc-table thead th { border: 0; padding: 0; width: auto !important; }
+  .ve-doc-table thead .ve-doc-sort, .ve-doc-table thead .ve-doc-sort + .ve-doc-sort { display: inline; margin: 0; margin-inline-end: 0.6rem; font-weight: 600; color: inherit; }
+  .ve-doc-table tbody tr { border-bottom: 1px solid var(--border-default, #e2e8f0); padding: 0.4rem 0; }
+  .ve-doc-table td { border: 0; padding: 0.1rem 0.5rem; }
+  .ve-doc-table td[data-label]::before { content: attr(data-label) ": "; color: var(--color-ink-muted); font-size: 0.74rem; }
+  .ve-doc-table td.ve-doc-c-title::before { display: none; }
+  .ve-doc-table td.ve-doc-c-title { font-weight: 600; padding-bottom: 0.2rem; }
+  .ve-doc-table td.ve-doc-c-title .ve-doc-sub { font-weight: 400; }
+  .ve-doc-table td:not(.ve-doc-c-title) .ve-doc-sub { display: inline; font-size: inherit; color: inherit; margin: 0; }
+  .ve-doc-table td:not(.ve-doc-c-title) .ve-doc-sub::before { content: " · "; color: var(--color-ink-muted); }
+  .ve-doc-table td .ve-doc-link { display: inline; margin-inline-end: 0.6rem; }
+}
+
+/* Dokument-Lesesicht (static/lesesicht.js, lesesicht-fokus.js; Feedback 03.12.): ein Kapitel nacheinander wie im
+   Original, Satzgrenzen gestrichelt wie im gereviewten Tastatur-Prototyp (docs/preview/dio-pilot), Satz im Fokus
+   kräftig, angefragte Anforderung gelb wie die Highlight-Boxen des Mini-Snippet-Beispiels. Der Text bleibt
+   links-nach-rechts (englisches Original), die Bedienung folgt der Seitenrichtung. */
+.ve-doc-read { font-weight: 600; }
+.ve-rd-host { min-width: 0; }
+.ve-rd {
+  --rd-req: #fde68a;
+  --rd-req-line: #b45309;
+  --rd-focus: rgba(13, 148, 136, .15);
+  --rd-focus-line: #0f766e;
+  --rd-dash: rgba(100, 116, 139, .38);
+  --rd-hover: rgba(13, 148, 136, .07);
+  --rd-glow: rgba(13, 148, 136, .4);
+  --rd-deny: #b91c1c;
+  --rd-deny-bg: #fee2e2;
+  --rd-deny-glow: rgba(185, 28, 28, .35);
+  min-width: 0;
+}
+[data-theme="dark"] .ve-rd {
+  --rd-req: rgba(250, 204, 21, .26);
+  --rd-req-line: #fbbf24;
+  --rd-focus: rgba(45, 212, 191, .2);
+  --rd-focus-line: #2dd4bf;
+  --rd-dash: rgba(148, 163, 184, .38);
+  --rd-hover: rgba(45, 212, 191, .09);
+  --rd-glow: rgba(45, 212, 191, .45);
+  --rd-deny: #fca5a5;
+  --rd-deny-bg: rgba(248, 113, 113, .3);
+  --rd-deny-glow: rgba(248, 113, 113, .5);
+}
+.ve-rd-crumb { font-size: .85rem; margin: .2rem 0 .4rem; }
+.ve-rd-crumb a::before { content: "\2039\00a0"; }
+.ve-rd-title { font-size: 1.35rem; line-height: 1.25; margin: 0 0 .2rem; overflow-wrap: anywhere; }
+.ve-rd-meta { margin: 0 0 .7rem; color: var(--color-ink-muted); font-size: .85rem; overflow-wrap: anywhere; }
+.ve-rd-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .75rem; margin: 0 0 .3rem; }
+.ve-rd-field { display: flex; flex-direction: column; gap: .15rem; font-size: .78rem; min-width: 0; max-width: 100%; }
+.ve-rd-field select { max-width: 100%; font: inherit; font-size: .9rem; padding: .3rem .4rem; }
+.ve-rd-field-chap { flex: 1 1 18rem; }
+.ve-rd-field-chap select { width: 100%; }
+.ve-rd-step { text-decoration: none; }
+.ve-rd-step[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+.ve-rd-step:focus-visible, .ve-rd-copy:focus-visible, .ve-rd-field select:focus-visible, .ve-rd-win-btn:focus-visible,
+.ve-rd-wintab:focus-visible, .ve-rd-cite:focus-visible, .ve-rd-win-title:focus-visible, .ve-rd-win-body a:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-rd-keys { font-size: .78rem; color: var(--color-ink-muted); margin: .2rem 0 .3rem; }
+.ve-rd-status { min-height: 1.2em; font-size: .85rem; color: var(--color-ink-muted); margin: 0 0 .4rem; }
+.ve-rd-layout { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.ve-rd-doc { min-width: 0; background: var(--bg-surface); color: var(--color-ink); border: 1px solid var(--border-default); border-radius: 10px; padding: 1.3rem 1.7rem 2rem; }
+.ve-rd-doc:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-rd-h { margin: 1.3rem 0 .55rem; line-height: 1.3; color: var(--color-ink); text-transform: none; letter-spacing: normal; }
+.ve-rd-h:first-child { margin-top: 0; }
+.ve-rd-h1 { font-size: 1.3rem; }
+.ve-rd-h2 { font-size: 1.12rem; }
+.ve-rd-h3 { font-size: 1rem; }
+.ve-rd-h4 { font-size: .95rem; }
+.ve-rd-np { margin-inline-end: .65rem; }
+.ve-rd-unit { position: relative; margin: 0 0 .75rem; padding-inline-start: 3.4rem; min-height: 1.5em; }
+.ve-rd-unit.is-pending { min-height: 3.2em; }
+.ve-rd-wait { color: var(--color-ink-muted); }
+/* Der Artikel steht immer links-nach-rechts (Original); die Seitenzahl trägt die Richtung der Oberfläche, deshalb physisch links. */
+.ve-rd-page { position: absolute; left: 0; top: .2rem; font-size: .72rem; color: var(--color-ink-muted); font-family: var(--font-mono); white-space: nowrap; }
+.ve-rd-text { margin: 0; white-space: pre-line; line-height: 1.6; overflow-wrap: anywhere; }
+.ve-rd-fn { font-size: .85rem; }
+.ve-rd-s { cursor: pointer; border-radius: 3px; outline: 1px dashed var(--rd-dash); outline-offset: 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ve-rd-s:hover { background: var(--rd-hover); }
+.ve-rd-req, .ve-rd-req-unit .ve-rd-text { background: var(--rd-req); }
+.ve-rd-s.is-focus { background: var(--rd-focus); outline: 2px solid var(--rd-focus-line); }
+.ve-rd-s.ve-rd-req.is-focus { background: linear-gradient(var(--rd-focus), var(--rd-focus)), var(--rd-req); }
+.ve-rd-unit.is-target::after { content: ""; position: absolute; inset-inline-start: 2.8rem; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--rd-req-line); }
+.ve-rd-table { border: 1px solid var(--border-default); border-radius: 6px; padding: .5rem .7rem; background: var(--bg-canvas); font-size: .9rem; }
+.ve-rd-kind { display: block; font-size: .7rem; letter-spacing: .04em; text-transform: uppercase; color: var(--color-ink-muted); margin-bottom: .2rem; }
+.ve-rd-sep { color: var(--color-ink-muted); }
+.ve-rd-fig { margin: 0; }
+.ve-rd-figph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: 5rem; padding: .6rem; border: 1px dashed var(--border-default); border-radius: 6px; background: var(--bg-canvas); color: var(--color-ink-muted); font-size: .8rem; text-align: center; }
+/* Ausgeblendetes Schaubild schraffiert wie früher die Ausschnitte ohne Bild (.ve-maxi-nocrop, Eigentümer 07.12.); die
+   Streifen folgen den Farbmarken (hell und dunkel). Tooltip mit der KI-Beschreibung (lesesicht.js figureTip). */
+.ve-rd-figph { background: repeating-linear-gradient(-45deg, var(--bg-canvas) 0 6px, color-mix(in srgb, var(--border-default) 55%, var(--bg-subtle)) 6px 12px); }
+.ve-rd-figph[title] { cursor: help; }
+.ve-rd-figph > span { padding: 0 .35rem; border-radius: 4px; background: var(--bg-canvas); }
+/* Tooltip per Tastatur und Touch (Prüfung 07.12.): Platzhalter fokussierbar; das Feld (.ve-rd-figdesc, role tooltip)
+   öffnet static/tip-box.js bei Zeigen, Fokus und Antippen. Ohne tip-box.js (kein .tip-box) zeigt der Fokus es
+   unter dem Platzhalter. */
+.ve-rd-figph[data-rd-figtip] { cursor: help; }
+.ve-rd-figph:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-rd-figdesc { white-space: normal; }
+.ve-rd-figdesc-head { display: block; }
+.ve-rd-figdesc-text { margin: .35rem 0 0; white-space: pre-line; }
+.ve-rd-figph:focus + .ve-rd-figdesc[hidden]:not(.tip-box) {
+  display: block; margin-top: .35rem; padding: .45rem .6rem; border: 1px solid var(--border-default);
+  border-radius: 6px; background: var(--bg-canvas); font-size: .82rem;
+}
+.ve-rd-fig figcaption { margin-top: .4rem; font-size: .92rem; text-align: center; }
+.ve-rd-figlink { display: block; margin-top: .15rem; font-size: .8rem; text-align: center; }
+.ve-rd-missing { margin: 0; color: var(--color-ink-muted); font-style: italic; }
+.ve-rd-note { margin: .4rem 0; }
+/* Fenster zur Aussage im Fokus (static/lesesicht-fenster.js, lesesicht-kontext.js; Wunsch 05.12.): Fenster im Fenster
+   mit Titelleiste, fest im Browserfenster. Lage, Breite und Höhe setzt das Skript: angedockt der Markierung aus dem
+   Weg, abgedockt wie gezogen, bis 640 px als Blatt am unteren oder oberen Rand. Ohne Platz bleibt eine Lasche. */
+.ve-rd-box { position: fixed; z-index: 30; left: 0; top: 0; display: flex; flex-direction: column; box-sizing: border-box; width: 22rem; max-width: calc(100vw - 1.5rem); max-height: calc(100vh - 1.5rem); border: 1px solid var(--rd-focus-line); border-radius: 10px; background: var(--bg-surface); color: var(--color-ink); font-size: .88rem; box-shadow: 0 10px 28px rgba(0, 0, 0, .2); overflow: hidden; }
+.ve-rd-box[hidden] { display: none; }
+.ve-rd-box p { margin: .35rem 0; overflow-wrap: anywhere; }
+.ve-rd-win-bar { flex: none; display: flex; align-items: center; gap: .3rem; padding: .3rem .35rem; padding-inline-start: .75rem; background: var(--rd-focus); border-bottom: 1px solid var(--border-default); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ve-rd-box.is-sheet .ve-rd-win-bar { cursor: default; }
+.ve-rd-win-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: .9rem; font-weight: 700; line-height: 1.3; text-transform: none; letter-spacing: normal; color: var(--color-ink); }
+.ve-rd-win-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid var(--border-default); border-radius: 6px; background: var(--bg-surface); color: var(--color-ink); cursor: pointer; }
+.ve-rd-win-btn:hover { border-color: var(--rd-focus-line); }
+.ve-rd-win-btn[hidden] { display: none; }
+.ve-rd-win-btn svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] .ve-rd-win-btn svg { transform: scaleX(-1); }
+.ve-rd-win-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .55rem .8rem .8rem; }
+.ve-rd-win-size { position: absolute; bottom: 0; right: 0; width: 1rem; height: 1rem; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 52%, var(--color-ink-muted) 52% 60%, transparent 60% 72%, var(--color-ink-muted) 72% 80%, transparent 80%); }
+[dir="rtl"] .ve-rd-win-size { right: auto; left: 0; cursor: nesw-resize; transform: scaleX(-1); }
+.ve-rd-box:not(.is-float) .ve-rd-win-size { display: none; }
+.ve-rd-box.is-sheet { max-width: none; max-height: none; border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, .18); }
+.ve-rd-box.is-sheet.is-top { border-width: 0 0 1px; border-radius: 0 0 12px 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.ve-rd-wintab { position: fixed; z-index: 30; left: 0; top: 0; padding: .35rem .75rem; border: 1px solid var(--rd-focus-line); border-radius: 999px; background: var(--bg-surface); color: var(--color-ink); font: inherit; font-size: .8rem; line-height: 1.3; white-space: nowrap; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
+.ve-rd-wintab:hover { background: var(--rd-focus); }
+.ve-rd-wintab[hidden] { display: none; }
+.ve-rd-wintab.is-slim { width: 12px; height: 3.5rem; padding: 0; font-size: 0; border-radius: 6px; background: var(--rd-focus-line); }
+.ve-rd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ve-rd-help { grid-column: 3; justify-self: start; max-width: 22rem; margin: 0; padding: .7rem .85rem; border: 1px dashed var(--border-default); border-radius: 10px; color: var(--color-ink-muted); font-size: .85rem; }
+.ve-rd-help[hidden] { display: none; }
+.ve-rd-quote { margin: 0 0 .5rem; padding: .45rem .6rem; border-inline-start: 3px solid var(--rd-focus-line); background: var(--rd-focus); white-space: pre-line; overflow-wrap: anywhere; text-align: left; }
+/* Prüfung 05.12.: höchstens vier Zeilen Wortlaut, damit Abschnittspfad und Links ohne Rollen im Fenster stehen. */
+.ve-rd-quote:not(.is-full) { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0; border-bottom: .45rem solid transparent; }
+.ve-rd-box.is-side .ve-rd-quote:not(.is-full) { -webkit-line-clamp: 3; }
+.ve-rd-box.is-sheet .ve-rd-quote:not(.is-full) { -webkit-line-clamp: 2; }
+/* Zweite Runde: in niedrigen Fenstern angedockt auch zwei Zeilen, damit Pfad und Links ohne Rollen sichtbar bleiben. */
+@media (max-height: 760px) {
+  .ve-rd-box.is-docked .ve-rd-quote:not(.is-full) { -webkit-line-clamp: 2; }
+}
+.ve-rd-quote-more { display: block; margin: -.3rem 0 .45rem; padding: 0; border: 0; background: none; color: var(--color-teal-600); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
+.ve-rd-quote-more[hidden] { display: none; }
+.ve-rd-quote-more:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-rd-box-label { display: block; font-weight: 600; font-size: .76rem; margin-bottom: .1rem; color: var(--color-ink-muted); }
+.ve-rd-box-reqs a, .ve-rd-box-rels a, .ve-rd-ctx-named a { display: inline-block; margin-inline-end: .65rem; }
+.ve-rd-id { display: block; margin-top: .15rem; font-size: .75rem; color: var(--color-ink-muted); }
+.ve-rd-ctx-path span[lang] { display: block; font-size: .84rem; line-height: 1.4; }
+.ve-rd-ctx-links { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+.ve-rd-box .ve-rd-cite { font-size: .78rem; padding: .2rem .55rem; }
+.ve-rd-ctx-gap { color: var(--color-ink-muted); font-style: italic; }
+.ve-rd-ctx-nbs { display: grid; gap: .3rem; margin: .5rem 0; }
+.ve-rd-ctx-nb { display: block; padding: .3rem .5rem; border: 1px solid var(--border-default); border-radius: 6px; color: inherit; text-decoration: none; }
+.ve-rd-ctx-nb:hover { border-color: var(--rd-focus-line); background: var(--rd-hover); }
+.ve-rd-ctx-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .82rem; line-height: 1.4; text-align: left; }
+.ve-rd-box .ve-rd-ctx-edge { margin: 0; color: var(--color-ink-muted); font-size: .8rem; }
+/* Feedback 04.12. (G, I): Tabellen als Raster, Ansage der Aussage im Fokus, kurzer Hinweis der Tastatur. */
+.ve-rd-gridwrap { overflow-x: auto; max-width: 100%; }
+.ve-rd-grid { border-collapse: collapse; width: 100%; font-size: .88rem; line-height: 1.45; }
+.ve-rd-grid td { border: 1px solid var(--border-default); padding: .25rem .45rem; vertical-align: top; overflow-wrap: break-word; min-width: 3rem; }
+/* Bezeichner in den vorderen Spalten bleiben ganz; die letzte Spalte (Note, Description) bricht wie im PDF auch lange Wörter. */
+.ve-rd-grid td:last-child { overflow-wrap: anywhere; }
+.ve-rd-grid tr:first-child td { background: var(--bg-surface); }
+.ve-rd-grid .ve-rd-s { outline-offset: -1px; }
+.ve-rd-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ve-rd-toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 40; max-width: min(36rem, calc(100vw - 2rem)); margin: 0; padding: .55rem .9rem; border-radius: 8px; background: var(--color-ink); color: var(--bg-surface); font-size: .88rem; line-height: 1.4; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.ve-rd-toast[hidden] { display: none; }
+/* Feedback 04.12. abends (Punkt 2): Lesespalte mittig, Kasten rechts außerhalb (RTL links); Pfeile zum Nachbar-Release
+   an der Aussage im Fokus (static/lesesicht-nachbar.js). Unter 1280 px eine Spalte, das Fenster liegt dann über dem Text. */
+.ve-rd-doc { grid-column: 2; }
+.ve-rd-crumb, .ve-rd-title, .ve-rd-meta, .ve-rd-bar, .ve-rd-keys, .ve-rd-status { max-width: 48rem; margin-inline: auto; }
+.ve-rd-bar .ve-rd-field-chap { flex-basis: 12rem; }
+.ve-rd-nb { position: absolute; z-index: 5; display: inline-flex; align-items: center; padding: .1rem .55rem; border: 1px solid var(--rd-focus-line); border-radius: 999px; background: var(--bg-surface); color: var(--color-ink); font-size: .78rem; line-height: 1.45; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
+.ve-rd-nb[href]:hover { background: var(--rd-focus); }
+.ve-rd-nb:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-rd-nb.is-changed { border-style: dashed; }
+.ve-rd-nb.is-wait, .ve-rd-nb.is-stop, .ve-rd-nb.is-failed { border-color: var(--border-default); color: var(--color-ink-muted); }
+.ve-rd-nb.is-failed { cursor: pointer; }
+.ve-rd-nb.is-stop { font-size: .95rem; padding: 0 .45rem; }
+.ve-rd-nb.is-sheet { position: fixed; z-index: 31; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+/* Prüfung 05.12., zweite Runde: lädt das Ziel eines Releasewechsels, bleibt der leuchtende Pfeil fest an seiner Stelle. */
+.ve-rd-nb.is-held { position: fixed; z-index: 31; }
+.ve-rd-nb[hidden] { display: none; }
+/* Wunsch 05.12.: nach Klick oder Taste leuchtet der Pfeil, bis das neue Release gezeichnet ist (is-busy); am Anschlag
+   blinkt er zweimal kurz rötlich (is-deny), es passiert nichts. Bei reduzierter Bewegung nur ein Farbwechsel. */
+.ve-rd-nb.is-busy { border-color: var(--rd-focus-line); background: var(--rd-focus); color: var(--color-ink); animation: ve-rd-nb-busy .45s ease-in-out infinite alternate; }
+.ve-rd-nb.is-deny { animation: ve-rd-nb-deny .2s ease-in-out 2; }
+@keyframes ve-rd-nb-busy { from { box-shadow: 0 0 0 2px var(--rd-glow); } to { box-shadow: 0 0 0 6px var(--rd-glow); } }
+@keyframes ve-rd-nb-deny { 50% { border-color: var(--rd-deny); background: var(--rd-deny-bg); color: var(--rd-deny); box-shadow: 0 0 0 4px var(--rd-deny-glow); } }
+@media (prefers-reduced-motion: reduce) {
+  .ve-rd-nb.is-busy, .ve-rd-nb.is-deny { animation: none; }
+  .ve-rd-nb.is-deny { border-color: var(--rd-deny); background: var(--rd-deny-bg); color: var(--rd-deny); }
+}
+@media (max-width: 1279px) {
+  .ve-rd-layout { grid-template-columns: minmax(0, 48rem); justify-content: center; gap: .75rem; }
+  .ve-rd-doc { grid-column: 1; }
+  .ve-rd-help { display: none; }
+}
+@media (max-width: 640px) {
+  .ve-rd-doc { padding: .9rem .8rem 1.2rem; }
+  .ve-rd-unit { padding-inline-start: 0; }
+  .ve-rd-page { position: static; display: block; margin-bottom: .1rem; }
+  .ve-rd-unit.is-target::after { inset-inline-start: -.45rem; }
+}
+
+/* Blatt einer Aussage (versions.html?tab=st&id=ST-…), über dem Explorer */
+.ve-statement {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #d6d3cc);
+  border-left: 3px solid var(--primary, #01696f);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+}
+.ve-statement h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.ve-statement h3 { margin: 12px 0 4px; font-size: 0.95rem; }
+.ve-statement blockquote { margin: 4px 0; padding-left: 10px; border-left: 2px solid var(--border, #d6d3cc); }
+/* Zusatzreiter Ontologie und Änderungssätze (static/onto-explorer.js, eigenes Stylesheet onto-explorer.css) */
+.ve-xpanel{min-width:0}
+.ve-onto-terms{margin:.9rem 0 0;padding:.5rem .7rem;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-canvas);font-size:.86rem}
+.ve-onto-terms summary{cursor:pointer;font-weight:600}
+.ve-onto-terms summary:focus-visible,.ve-onto-terms a:focus-visible,.ve-doc-cs a:focus-visible{outline:2px solid var(--color-teal-600);outline-offset:2px}
+.ve-onto-terms-body{margin:.4rem 0 0}
+.ve-onto-terms-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem .9rem}
+.ve-onto-terms-list a{color:var(--color-teal-600);font-weight:600}
+.ve-statement .ve-onto-terms{max-width:60rem}
+.ve-doc-cs{margin:.3rem 0 .5rem}
+.ve-doc-cs a{text-decoration:none}
+/* Leere Zähler aller Reiter ausblenden (Vollbau 01.12.: leeres Badge am Reiter „Dokumente“). */
+.ve-tab-count:empty{display:none}
+.ve-cs-follow{color:var(--color-ink-muted);font-style:italic}
+/* Sieben Reiter: auf schmalen Schirmen behalten sie ihre Breite, die Leiste rollt waagerecht. */
+@media (max-width:899px){
+  .ve-tabs .ve-tab{flex:0 0 auto;min-width:4.4rem;padding:.4rem .6rem}
+}
+
+/* Maxi-Ausschnitte (Dokument und Kapitel): eine Seitenregion je Seite in Lesereihenfolge. Die Kacheln liegen an
+ * ihrer Seitenposition; das Bild kommt geschützt (figure-images.js), darüber je Aussage ein Rahmen. */
+.ve-maxi-chapter { margin: 1.1rem 0 .5rem; font-size: 1.02rem; }
+.ve-maxi-page {
+  margin: 0 0 1rem;
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-canvas, #ffffff);
+  overflow: hidden;
+}
+.ve-maxi-page figcaption { padding: .4rem .6rem; color: var(--color-ink-muted, #475569); font-size: .85rem; overflow-wrap: anywhere; }
+.ve-maxi-frame { padding: .5rem; overflow: hidden; }
+.ve-maxi-shot {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #fffef8;
+  box-shadow: inset 0 0 0 1px #e7e5e4;
+}
+.ve-maxi-shot > .ve-maxi-tile {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.ve-maxi-tile > .ve-maxi-tileshot { position: absolute; inset: 0; display: block; }
+.ve-maxi-crop { position: absolute; inset: 0; overflow: hidden; }
+.ve-maxi-tile .ve-maxi-crop > img { display: block; width: 100%; height: 100%; max-width: none; object-fit: fill; }
+.ve-maxi-tile .ve-maxi-crop .fia { min-height: 0; opacity: .85; }
+.ve-maxi-nocrop {
+  background: repeating-linear-gradient(-45deg, #f1f5f9, #f1f5f9 6px, #ffffff 6px, #ffffff 12px);
+  outline: 1px dashed #94a3b8;
+}
+/* Wortboxen bleiben Messpunkte der Aussagenrahmen, auf dem Maxi-Ausschnitt ohne eigene Farbe. */
+.ve-maxi-tile .ve-wordbox { background: transparent; border-color: transparent; }
+.ve-maxi-tile .ve-st-layer { z-index: 3; }
+.ve-maxi-tile .ve-st-hit {
+  border: 2px solid rgba(13, 148, 136, .85);
+  border-radius: 3px;
+  background: rgba(13, 148, 136, .08);
+  min-width: 12px;
+  min-height: 12px;
+}
+.ve-maxi-tile .ve-st-hit.ve-st-whole {
+  border: 2px dashed rgba(180, 83, 9, .9);
+  background: transparent;
+  pointer-events: none;
+}
+.ve-st-whole-tab {
+  position: absolute;
+  top: -2px;
+  inset-inline-end: -2px;
+  padding: 0 .3rem;
+  font-size: .68rem;
+  line-height: 1.35;
+  color: #fff;
+  background: rgba(180, 83, 9, .95);
+  border-radius: 0 3px 0 4px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.ve-maxi-tile .ve-st-hit:hover,
+.ve-maxi-tile .ve-st-hit[aria-expanded="true"] { background: rgba(13, 148, 136, .2); }
+.ve-maxi-tile .ve-st-hit.ve-st-whole[aria-expanded="true"] { background: rgba(180, 83, 9, .1); }
+.ve-maxi-tile .ve-st-hit:focus { outline: none; }
+.ve-maxi-tile .ve-st-hit:focus-visible,
+.ve-maxi-tile .ve-st-hit.is-current {
+  outline: 3px solid var(--color-teal-700, #0f766e);
+  outline-offset: 2px;
+  z-index: 4;
+}
+.ve-maxi-notes:empty { display: none; }
+.ve-maxi-access { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .2rem 0; }
+.ve-maxi-access-act { font-size: .82rem; }
+/* Kleine Kacheln (Überschriftzeilen): kein Schloss-Symbol, das abgeschnitten würde; die Aktion steht unter der Region. */
+.ve-maxi-tile { container-type: size; }
+@container (max-height: 22px) {
+  .ve-maxi-crop .fia-ico,
+  .ve-maxi-crop .fia-icobtn { display: none; }
+}
+.ve-maxi-notes { padding: 0 .6rem .45rem; font-size: .82rem; }
+.ve-maxi-keys { margin: .2rem 0 .6rem; font-size: .8rem; color: var(--color-ink-muted, #475569); }
+.ve-st-head { font-size: .8rem; color: var(--color-ink-muted, #475569); }
+.ve-st-head code { font-size: .78rem; }
+.ve-st-els a { margin-inline-end: .5rem; }
+html[data-theme="dark"] .ve-maxi-page,
+[data-theme="dark"] .ve-maxi-page { background: #0f172a; border-color: #334155; }
+html[data-theme="dark"] .ve-maxi-shot,
+[data-theme="dark"] .ve-maxi-shot { background: #f8fafc; }
+.ve-hier-doc{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .5rem;margin:.15rem 0}
+.ve-hier-older summary{cursor:pointer;color:var(--color-ink-muted);font-size:.85rem}
+.ve-hier-older[open]{flex-basis:100%}
+/* E9: Ohne Änderungsseiten bleibt das Releasepaar einer Änderungssatz-Zeile als Text stehen (versions-explorer.js
+   replaceChangesetAnchor); es darf nicht wie ein Verweis aussehen. */
+span.ocs-link{color:inherit}
+span.ocs-link:hover{text-decoration:none}
+/* Fragen & Diskussionen (fragen-1203): Die Frage ist lesbarer Fließtext, nicht Überschrift; Verweise darin öffnen
+   im Schwebefenster (ref-window.js); das Eingabefeld für den KI-Dialog steht direkt am Eintrag (question-entry.js);
+   technische Angaben sind eingeklappt. Die Listenzeile zeigt die Frage in zwei Zeilen. */
+#ve-panel-q .ve-row { padding-block: .3rem; gap: .2rem; justify-content: flex-start; }
+.ve-row-qtext { font-size: .8rem; line-height: 1.25; font-weight: 500; color: var(--color-ink); display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+#ve-panel-q .ve-row-meta { align-items: center; }
+#ve-panel-q .ve-row-meta .ve-row-badges { gap: .2rem; }
+.ve-vh.ve-q-lead { border-bottom: 0; padding-bottom: 0; margin-bottom: .9rem; }
+.ve-q-eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .6rem; margin: 0 0 .45rem; }
+.ve-q-head { margin: 0; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-ink-muted); }
+p.ve-q-text { margin: 0; max-width: 72ch; font-family: inherit; font-size: 1.12rem; font-weight: 400; line-height: 1.55;
+  color: var(--color-ink); overflow-wrap: anywhere; }
+.ve-q-kindhelp { margin: .55rem 0 0; max-width: 72ch; font-size: .86rem; line-height: 1.45; color: var(--color-ink-muted); }
+a.ve-qref { color: var(--color-teal-600); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px;
+  text-underline-offset: .18em; overflow-wrap: anywhere; border-radius: 3px; }
+a.ve-qref:hover { color: var(--color-teal-700); text-decoration-thickness: 2px; }
+html[data-theme="dark"] a.ve-qref, html[data-theme="dark"] .ve-q-chat-ctxbox summary { color: var(--color-teal-700); }
+html[data-theme="dark"] a.ve-qref:hover { color: var(--color-ink); }
+a.ve-qref:focus-visible { outline: 2px solid var(--color-focus, #7c3aed); outline-offset: 2px; }
+a.ve-qref-req { font-family: var(--font-mono); font-size: .92em; }
+a.ve-qref-doc::after { content: " ↗"; font-size: .8em; text-decoration: none; display: inline-block; }
+.ve-q-context h3, .ve-q-chat h3 { font-size: .92rem; margin: .2rem 0 .5rem; }
+.ve-q-context .ve-q-anchor strong { font-weight: 600; }
+.ve-q-mentions { margin: .55rem 0 0; font-size: .86rem; line-height: 1.5; }
+.ve-q-mentions[hidden] { display: none; }
+.ve-q-mentions-label { color: var(--color-ink-muted); font-weight: 600; }
+.ve-q-chat { border: 1px solid var(--border-default); border-radius: 10px; padding: .7rem .8rem .8rem; background: var(--bg-subtle); }
+.ve-q-chat-label { display: block; font-size: .84rem; font-weight: 600; margin: 0 0 .3rem; color: var(--color-ink); }
+.ve-q-chat-input { display: block; width: 100%; min-height: 4.6rem; resize: vertical; padding: .5rem .6rem; font: inherit;
+  font-size: .92rem; line-height: 1.45; color: var(--color-ink); background: var(--bg-surface); border: 1px solid var(--border-default);
+  border-radius: 8px; }
+.ve-q-chat-input::placeholder { color: var(--color-ink-muted); opacity: 1; }
+/* dir="auto": Eingaben behalten ihre eigene Schreibrichtung; solange das Feld leer ist, folgt der Platzhalter der Seite. */
+textarea.ve-q-chat-input:placeholder-shown { direction: inherit; }
+.ve-q-chat-input:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 1px; border-color: var(--color-teal-600); }
+.ve-q-chat-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; margin-top: .45rem; }
+.ve-q-chat-send { appearance: none; padding: .4rem .95rem; font: inherit; font-size: .86rem; font-weight: 700; color: #fff;
+  background: var(--color-teal-600); border: 1px solid var(--color-teal-600); border-radius: 7px; cursor: pointer; }
+html[data-theme="dark"] .ve-q-chat-send { color: #0b1214; }
+.ve-q-chat-send:hover { filter: brightness(1.08); }
+.ve-q-chat-send:disabled { opacity: .6; cursor: progress; }
+.ve-q-chat-send:focus-visible { outline: 2px solid var(--color-focus, #7c3aed); outline-offset: 2px; }
+.ve-q-chat-hint { font-size: .76rem; color: var(--color-ink-muted); }
+.ve-q-chat-route { margin-inline-start: auto; display: inline-flex; }
+.ve-q-chat-route .aia-chip { font-size: .78rem; }
+.ve-q-chat-ctx { margin-top: .45rem; font-size: .78rem; color: var(--color-ink-muted); }
+.ve-q-chat-ctx p { margin: 0; }
+.ve-q-chat-ctxbox summary { cursor: pointer; color: var(--color-teal-600); font-weight: 600; margin-top: .15rem; width: max-content; }
+.ve-q-chat-ctxbox pre { margin: .3rem 0 0; padding: .45rem .55rem; max-height: 14rem; overflow: auto; white-space: pre-wrap;
+  font-size: .76rem; line-height: 1.4; color: var(--color-ink); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 6px; }
+.ve-q-chat-note { margin-top: .55rem; }
+.ve-q-chat-note[hidden] { display: none; }
+.ve-q-chat-warn { margin: 0 0 .4rem; font-size: .84rem; font-weight: 600; color: var(--color-ink); }
+.ve-q-chat-note .aia-gate { margin: 0; }
+.ve-q-chat-log { list-style: none; margin: 0 0 .6rem; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+.ve-q-chat-log[hidden] { display: none; }
+.ve-q-msg { padding: .45rem .6rem; border-radius: 8px; background: var(--bg-surface); border: 1px solid var(--border-default);
+  font-size: .88rem; line-height: 1.5; }
+.ve-q-msg-user { margin-inline-start: 2rem; border-color: var(--color-teal-600); }
+.ve-q-msg-ai { margin-inline-end: 2rem; }
+.ve-q-msg-who { display: block; font-size: .72rem; font-weight: 700; color: var(--color-ink-muted); margin-bottom: .1rem; }
+.ve-q-msg-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ve-q-msg.is-pending .ve-q-msg-body { color: var(--color-ink-muted); font-style: italic; }
+.ve-q-msg.is-error { border-color: var(--status-rejected, #b42318); }
+.ve-q-msg-meta { margin-top: .25rem; font-size: .72rem; color: var(--color-ink-muted); }
+.ve-q-tech { margin: 1rem 0 .4rem; border-top: 1px solid var(--border-default); padding-top: .5rem; font-size: .8rem; color: var(--color-ink-muted); }
+.ve-q-tech summary { cursor: pointer; font-weight: 600; width: max-content; }
+.ve-q-tech summary:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+.ve-q-tech .ve-meta { margin: .45rem 0 .2rem; }
+.ve-q-nohist { margin: .2rem 0 0; }
+.ve-q-foot { margin-top: .3rem; }
+/* Kopfzeile der Listen (Anforderungen, Schaubilder, Snippets, Fragen; fragen-1203): Die Zählung „677 von 677“ bleibt
+   in einer Zeile; die Tastenhinweise stehen vollständig in der Zeile darunter und brechen nur zwischen zwei Hinweisen
+   um (kbdHintHtml), statt die Zählung zu zerreißen oder rechts abgeschnitten zu werden. Der Reiter Dokumente hat eine
+   eigene Kopfzeile. */
+.ve-listpane .ve-listhead { flex-wrap: wrap; row-gap: .15rem; flex: none; }
+.ve-listpane .ve-listhead [data-role="count"] { flex: 0 0 auto; white-space: nowrap; }
+.ve-listpane .ve-listhead .ve-kbd-hint { flex: 1 1 100%; min-width: 0; white-space: normal; text-align: start; line-height: 1.35; }
+.ve-kbd-seg { white-space: nowrap; }
+
+/* Konzept F (Fragen & Diskussionen, fragen2-1204): Release-Bereiche in Fallsätzen bleiben in einer Zeile. */
+.ve-rng { white-space: nowrap; }
+/* Konzept F, F-8: Releasevergleich im Kasten „Bezieht sich auf“ (question-compare.js). Spalten folgen der
+   Leserichtung (Raster, unter dir=rtl gespiegelt); unter 640 px gestapelt. */
+.ve-qc-host { margin-top: .6rem; }
+.ve-qc-grid { display: grid; grid-template-columns: repeat(var(--qc-cols, 3), minmax(0, 1fr)); gap: .6rem; }
+.ve-qc-col { min-width: 0; border: 1px solid var(--border-default); border-radius: 8px; padding: .5rem .65rem; background: var(--bg-surface); }
+.ve-qc-segment { background: var(--bg-subtle); }
+.ve-qc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; font-size: .85rem; color: var(--color-ink); }
+.ve-qc-role { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-ink-muted); }
+.ve-qc-note { font-size: .8rem; color: var(--color-ink-muted); }
+.ve-qc-text { margin: .45rem 0 .3rem; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; color: var(--color-ink); }
+.ve-qc-meta, .ve-qc-label { margin: 0; font-size: .78rem; color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.ve-qc-excerpt { margin: .3rem 0; padding: .25rem .5rem; border-inline-start: 3px solid var(--border-default); font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ve-qc-releases { margin-top: .35rem; font-size: .8rem; }
+.ve-qc-releases summary { cursor: pointer; color: var(--color-ink-muted); }
+.ve-qc-rlist { margin: .3rem 0 0; padding-inline-start: 1.1rem; }
+.ve-qc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .5rem; font-size: .85rem; }
+.ve-qc-kit { margin-top: .5rem; }
+@media (max-width: 640px) { .ve-qc-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Integration 1205: Releases im Vergleich sind Verweise mit der gemeinsamen Wortlaut-Vorschau (req-preview.js). */
+.ve-qc-head a.ve-qc-ref, .ve-qc-rlist a.ve-qc-ref { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ve-qc-head a.ve-qc-ref:focus-visible, .ve-qc-rlist a.ve-qc-ref:focus-visible { outline: 2px solid var(--color-focus, #2563eb); outline-offset: 2px; }
+/* Konzept F, F-9/F-10: Abzeichenleiste „Die KI sieht“ (static/context-badges.js) über dem Eingabefeld. */
+.ctx-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .4rem 0 .5rem; }
+.ctx-badge { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; min-height: 28px; padding: .15rem .6rem; border: 1px solid var(--border-default); border-radius: 999px; background: var(--bg-surface); color: var(--color-ink); font: inherit; font-size: .8rem; cursor: pointer; }
+.ctx-badge .ctx-badge-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22rem; }
+.ctx-badge:focus-visible { outline: 2px solid var(--color-focus, #2563eb); outline-offset: 2px; }
+.ctx-badge[data-state="excluded"] { color: var(--color-ink-muted); text-decoration: line-through; background: var(--bg-canvas); }
+.ctx-badge[data-state="cut"], .ctx-badge[data-state="omitted"] { border-style: dashed; }
+.ctx-badge[data-state="missing"] { color: var(--color-ink-muted); border-style: dotted; }
+.ctx-badge[data-state="loading"] { opacity: .75; }
+.ctx-badge-mark { font-size: .72rem; color: var(--color-ink-muted); }
+.ctx-badge-exact { background: var(--bg-subtle); }
+/* Konzept F, F-11/F-12: Zeilenauswahl im Reiter Fragen (question-select.js) und Sammelansicht (question-batch.js). */
+.ve-qsel-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; padding: .35rem .6rem; border-bottom: 1px solid var(--border-default); background: var(--bg-subtle); font-size: .8rem; color: var(--color-ink-muted); }
+.ve-qsel-bar.has-selection { color: var(--color-ink); font-weight: 600; }
+.ve-qsel-note { color: var(--color-ink); font-weight: 400; }
+.ve-row.is-selected { box-shadow: inset 3px 0 0 var(--color-teal-600, #0f766e); background: var(--bg-subtle); }
+[dir="rtl"] .ve-row.is-selected { box-shadow: inset -3px 0 0 var(--color-teal-600, #0f766e); }
+.ve-qsel-box { display: none; width: 14px; height: 14px; margin-inline-end: .4rem; border: 1.5px solid var(--color-ink-muted); border-radius: 3px; vertical-align: -2px; }
+.ve-qsel-box.is-on { background: var(--color-teal-600, #0f766e); border-color: var(--color-teal-600, #0f766e); }
+@media (max-width: 900px) { .ve-qsel-box { display: inline-block; float: inline-start; margin-top: .2rem; } }
+.ve-qb-cards { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .5rem; }
+.ve-qb-card { border: 1px solid var(--border-default); border-radius: 8px; padding: .5rem .65rem; background: var(--bg-surface); }
+.ve-qb-card-head { display: flex; gap: .35rem; margin-bottom: .25rem; }
+.ve-qb-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
+.ve-qb-open:hover, .ve-qb-open:focus-visible { text-decoration: underline; }
+.ve-qb-sugg { margin: .25rem 0 0; font-size: .8rem; color: var(--color-ink-muted); }
+.ve-qb-subject h4 { margin: .9rem 0 .3rem; font-size: .9rem; }
+.ve-qsel-bar .ve-linkbtn { padding: .1rem .45rem; font-size: .78rem; }
+/* Konzept F, F-17: „Mögliche Deutungen“ und Entscheidung des Kurators (question-decision.js). */
+.ve-qi-list { margin: .4rem 0 0; padding-inline-start: 1.2rem; }
+.ve-qi-item { margin: .35rem 0; }
+.ve-qi-head { display: flex; flex-wrap: wrap; gap: .2rem .6rem; align-items: baseline; margin: 0; }
+.ve-qi-src { font-size: .78rem; color: var(--color-ink-muted); }
+.ve-qi-rule .ve-qi-src { font-style: italic; }
+.ve-qi-text { margin: .15rem 0; }
+.ve-qi-quotes { margin: .2rem 0; padding-inline-start: 1rem; font-size: .82rem; color: var(--color-ink-muted); }
+.ve-qi-note { margin: .15rem 0; font-size: .82rem; }
+.ve-qi-mark { color: var(--color-ink-muted); font-style: italic; }
+.ve-qd { margin-top: .7rem; display: grid; gap: .45rem; }
+.ve-qd-group { border: 1px solid var(--border-default); border-radius: 8px; padding: .4rem .65rem; }
+.ve-qd-group legend { font-weight: 600; padding: 0 .25rem; }
+.ve-qd-opt { display: flex; gap: .45rem; align-items: baseline; margin: .2rem 0; }
+.ve-qd-field { display: grid; gap: .2rem; font-size: .85rem; }
+.ve-qd-field textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.ve-qd-note { color: var(--color-ink); font-size: .85rem; }
+.ve-q-adopt, .ve-q-more { font-size: .8rem; }
+/* Konzept F, F-18: Sammelentscheidung; Fragen ohne Vorschlag des gewählten Typs sind markiert und ausgenommen. */
+.ve-qb-card.is-excluded { border-style: dashed; opacity: .62; }
+.ve-qb-excl { margin: 0; font-size: .82rem; }

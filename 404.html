@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>autodocs — Redirecting</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+  (function() {
+    var SUPPORTED = ["de", "en", "es", "pt", "fr", "ru", "ar", "hi", "ko", "zh", "nl", "id", "bn", "ja", "he"];
+    function matchLang(tag) {
+      if (!tag || typeof tag !== "string") return null;
+      var norm = tag.trim().toLowerCase().replace(/_/g, "-");
+      if (!norm) return null;
+      if (SUPPORTED.indexOf(norm) !== -1) return norm;
+      var code = norm.split("-")[0];
+      return SUPPORTED.indexOf(code) !== -1 ? code : null;
+    }
+    function pickLang(base) {
+      try {
+        var r = new URL(document.referrer);
+        if (r.origin === window.location.origin && r.pathname.indexOf(base) === 0) {
+          var seg = r.pathname.slice(base.length).split("/")[0];
+          if (SUPPORTED.indexOf(seg) !== -1) return seg;
+        }
+      } catch (e) {}
+      try {
+        var saved = matchLang(localStorage.getItem("autodocs_user_lang"));
+        if (saved) return saved;
+      } catch (e) {}
+      var nav = [];
+      try { nav = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; } catch (e) {}
+      for (var i = 0; i < nav.length; i++) {
+        var code = matchLang(nav[i]);
+        if (code) return code;
+      }
+      return "de";
+    }
+    var p = window.location.pathname;
+    if (p.indexOf("//") === 0) return;
+    // The page stays a 404 unless a branch below redirects: its home link leads into the language of
+    // the missing page, else into the visitor's language (the relative ./de/ link breaks below the root).
+    var inTree = /^(.*?\/)(de|en|es|pt|fr|ru|ar|hi|ko|zh|nl|id|bn|ja|he)\//.exec(p);
+    var displayLang = inTree ? inTree[2] : pickLang("/");
+    var home = inTree ? inTree[1] + displayLang + "/index.html" : "/" + displayLang + "/index.html";
+    var notFoundCopy = {"de":["Seite nicht gefunden","Zur Startseite"],"en":["Page not found","Back to home"],"es":["Página no encontrada","Volver al inicio"],"pt":["Página não encontrada","Voltar ao início"],"fr":["Page introuvable","Retour à l’accueil"],"ru":["Страница не найдена","На главную"],"ar":["الصفحة غير موجودة","العودة إلى الصفحة الرئيسية"],"hi":["पृष्ठ नहीं मिला","मुखपृष्ठ पर वापस जाएँ"],"ko":["페이지를 찾을 수 없습니다","홈으로 돌아가기"],"zh":["页面未找到","返回首页"],"nl":["Pagina niet gevonden","Terug naar startpagina"],"id":["Halaman tidak ditemukan","Kembali ke beranda"],"bn":["পৃষ্ঠা পাওয়া যায়নি","হোমে ফিরুন"],"ja":["ページが見つかりません","ホームに戻る"],"he":["הדף לא נמצא","חזרה לדף הבית"]};
+    if (typeof document !== "undefined" && document.addEventListener) {
+      document.addEventListener("DOMContentLoaded", function () {
+        var copy = notFoundCopy[displayLang] || notFoundCopy.de;
+        document.documentElement.setAttribute("lang", displayLang);
+        document.documentElement.setAttribute("dir", displayLang === "ar" || displayLang === "he" ? "rtl" : "ltr");
+        var title = document.getElementById("not-found-title");
+        var a = document.getElementById("home");
+        if (title) title.textContent = "404 — " + copy[0];
+        if (a) {
+          a.setAttribute("href", home);
+          a.textContent = copy[1];
+        }
+      });
+    }
+    // Legacy SNIP_/FIG- redirects use legacy-routes.json; current SU-/FIG- stems resolve by rule
+    // without fetching spec/entity-routes.json (47 MB). The pathname prefix is the Pages project
+    // base; an optional language segment belongs to the view, not the base.
+    var entity = /^(.*?)(?:\/(de|en|es|pt|fr|ru|ar|hi|ko|zh|nl|id|bn|ja|he))?\/spec\/(snippets|figures)\/([A-Za-z0-9_.~-]+)\.html$/.exec(p);
+    if (entity && entity[4] !== "index" && entity[4] !== "." && entity[4] !== "..") {
+      var base = entity[1] + "/", language = entity[2] || pickLang(base), stem = entity[4];
+      home = base + language + "/index.html";
+      var json = function (url) { return fetch(url).then(function (res) { if (!res.ok) throw new Error("routes"); return res.json(); }); };
+      function toExplorer(fig, id, hash) {
+        var kept = new URLSearchParams(window.location.search);
+        kept.set("tab", fig ? "fig" : "snip");
+        kept.set(fig ? "fid" : "sid", id);
+        window.location.replace(base + language + "/versions.html?" + kept.toString() + (hash || ""));
+      }
+      // Kennungen der Vorveröffentlichung (legacy_urls): Ziel im Explorer-Reiter der Familie (Sprachbaum);
+      // ein leeres Ziel zeigt dort die Familienübersicht mit der alten Kennung und einem Hinweis (E10).
+      var isFigStem = /^FIG-[0-9a-f]{16}$/.test(stem);
+      var legacyFamily = isFigStem ? "figures" : entity[3];
+      // Heutige SU-Stämme stehen nie in legacy-routes.json (dort nur SNIP_*): direkt ohne Fetch umleiten;
+      // Teilkennungen _sX-Y gehen als #sX-Y ins Fragment statt %23-kodiert in sid.
+      var suMatch = entity[3] === "snippets" ? /^(SU-[0-9a-f]{16}(?:-\d+)?)(?:(\.p[1-9]\d*)|_(s\d+-\d+))?$/.exec(stem) : null;
+      if (suMatch) {
+        toExplorer(false, suMatch[2] ? suMatch[1] + suMatch[2] : suMatch[1], suMatch[3] ? (window.location.hash || "#" + suMatch[3]) : window.location.hash);
+        return;
+      }
+      json(base + "spec/" + legacyFamily + "/legacy-routes.json").catch(function () { return {}; }).then(function (legacy) {
+        var moved = (legacy && legacy.routes) || {};
+        if (Object.prototype.hasOwnProperty.call(moved, stem)) {
+          toExplorer(legacyFamily === "figures", moved[stem] || stem, window.location.hash);
+          return;
+        }
+        if (isFigStem) {
+          toExplorer(true, stem, window.location.hash);
+        }
+      }).catch(function () {});
+      return;
+    }
+    var legacyPrefixes = ["/versions.html", "/classic/", "/adaptive/", "/namespaces/", "/services/", "/classes/", "/modules/", "/spec/"];
+    // The earliest legacy segment decides, so a deeper one never hides a language segment before it.
+    var idx = -1;
+    for (var i = 0; i < legacyPrefixes.length; i++) {
+      var at = p.indexOf(legacyPrefixes[i]);
+      if (at !== -1 && (idx === -1 || at < idx)) idx = at;
+    }
+    if (idx !== -1) {
+      var rel = p.substring(idx);
+      var prefix = p.substring(0, idx);
+      // A localized missing page must remain a 404, rather than redirecting forever.
+      if (/\/(de|en|es|pt|fr|ru|ar|hi|ko|zh|nl|id|bn|ja|he)$/.test(prefix)) return;
+      window.location.replace(prefix + "/" + pickLang(prefix + "/") + rel + window.location.search + window.location.hash);
+    }
+  })();
+  </script>
+</head>
+<body style="font-family:sans-serif; text-align:center; padding: 4rem 1rem;">
+  <h2 id="not-found-title">404 — Seite nicht gefunden</h2>
+  <p><a id="home" href="/de/index.html">Zur Startseite</a></p>
+</body>
+</html>
