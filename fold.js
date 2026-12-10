@@ -1518,6 +1518,19 @@
     return tcFolder && tcUrl ? url.replace(/\/standards\/[^\/]+\//, "/standards/" + encodeURIComponent(tcFolder) + "/") : url;
   }
 
+  var AUTOSAR_R26_PDF_RENAMES = {
+    CP: ["ASWS_TransformerGeneral", "SWS_TransformerGeneral"],
+    AP: ["TR_DemandsConstraintsBaseSW", "SWS_DemandsConstraintsBaseSW"],
+    FO: ["TPS_LogAndTraceExtract", "TPS_LogAndTrace"],
+  };
+
+  function renameStandardsPdf(platFolder, pdfName, rel) {
+    var rename = AUTOSAR_R26_PDF_RENAMES[platFolder];
+    var pdfParts = rename && pdfName.match(/^(AUTOSAR_(?:(?:AP|CP|FO)_)?)(.+)(\.pdf)$/i);
+    if (!pdfParts || rename.indexOf(pdfParts[2]) === -1) return pdfName;
+    return pdfParts[1] + rename[compareAutosarReleases(rel, "R26-11") >= 0 ? 1 : 0] + pdfParts[3];
+  }
+
   function rewriteAutosarStandardsUrl(url, rel) {
     if (!url || typeof url !== "string") return url;
     if (url.indexOf("autosar.org/fileadmin/standards/") === -1) return url;
@@ -1530,8 +1543,7 @@
       return url.replace(/\/standards\/[^\/]+\//, "/standards/" + encodeURIComponent(folder) + "/");
     }
 
-    var basePrefix = m[1];
-    var platFolder = m[2].toUpperCase();
+    var basePrefix = m[1], platFolder = m[2].toUpperCase();
     var pdfName = m[3];
     var anchor = m[4] || "";
 
@@ -1562,6 +1574,8 @@
         platFolder = "AP";
       }
     }
+
+    pdfName = renameStandardsPdf(platFolder, pdfName, rel);
 
     return basePrefix + encodeURIComponent(folder) + "/" + platFolder + "/" + pdfName + anchor;
   }

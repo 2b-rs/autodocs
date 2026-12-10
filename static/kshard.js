@@ -167,6 +167,18 @@
     });
   }
 
+  // Gibt die erfolgreiche Antwort zurück, sonst wirft sie die Lücke. 401 und 403 sind benannte Lücken, 404 trägt httpStatus 404;
+  // Serverfehler (5xx, auch 503), 429 und 408 sind vorübergehend wie ein Netzfehler (network = true): Leser versuchen neu
+  // und speichern keinen dauerhaften Fehltreffer.
+  var STATUS_GAPS = { 401: "sign_in_required", 403: "no_access" }, TRANSIENT_STATUS = { 408: true, 429: true };
+  function checkStatus(res, name) {
+    if (res && res.ok === true) return res;
+    var status = (res || {}).status, gap = Gap(STATUS_GAPS[status] || "fetch", { name: name });
+    if (status === 404) gap.httpStatus = 404;
+    if (TRANSIENT_STATUS[status] || status >= 500) gap.network = true;
+    throw gap;
+  }
+
   // Abgelehnter Abruf (Netzfehler, kein HTTP-Status): Lücke fetch mit network = true, damit Leser einmal neu
   // versuchen und „keine Verbindung“ von „Datei fehlt“ (HTTP-Status) unterscheiden können.
   // Der gemeinsame Abruf bekommt das AbortSignal eines Aufrufers nicht. init (etwa {cache: "reload"}) geht an
@@ -180,15 +192,7 @@
         throw gap;
       });
     }).then(function (res) {
-      if (res && res.status === 401) throw Gap("sign_in_required", { name: name });
-      if (res && res.status === 403) throw Gap("no_access", { name: name });
-      if (res && res.status === 404) {
-        var missing = Gap("fetch", { name: name });
-        missing.httpStatus = 404;
-        throw missing;
-      }
-      if (!res || res.ok !== true) throw Gap("fetch", { name: name });
-      return res.arrayBuffer();
+      return checkStatus(res, name).arrayBuffer();
     }).then(function (buf) {
       return new Uint8Array(buf);
     });

@@ -330,8 +330,9 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   };
 
   LsView.prototype.pillRects = function () {
-    if (!this.nbEls) return [];
-    return [this.nbEls.left, this.nbEls.right].filter(function (el) { return !el.hidden; })
+    const boxes = this.nbGroups || this.nbEls;
+    if (!boxes) return [];
+    return [boxes.left, boxes.right].filter(function (el) { return !el.hidden; })
       .map(function (el) { return lwGrow(el.getBoundingClientRect(), GAP / 2, GAP / 2); });
   };
 
@@ -380,8 +381,9 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   };
 
   LsView.prototype.pillBand = function () {
-    if (!this.nbEls || this.nbEls.right.hidden) return 0;
-    return Math.max(this.nbEls.left.offsetHeight, this.nbEls.right.offsetHeight) + GAP;
+    const boxes = this.nbGroups || this.nbEls;
+    if (!boxes || boxes.right.hidden) return 0;
+    return Math.max(boxes.left.offsetHeight, boxes.right.offsetHeight) + GAP;
   };
 
   // Abgedockt: gemerkte Lage und Größe, ganz im Browserfenster.

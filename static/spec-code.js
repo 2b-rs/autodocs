@@ -9,7 +9,7 @@
  * zeilenweise (Zeilenklassen S stark, W schwach, C Kommentar, X ARXML, N Bezeichner, L Beschriftung, P Prosa/Marke,
  * G Zeilennummer, B leer) mit Klammer-, Paren- und XML-Bilanz; ein Block gilt ab 3 starken Zeilen oder 2 starken
  * mit einem weiteren Codezeichen. Auch einzelne Deklarationen und ARXML ab 2 Tags werden erkannt. XML/XSD-Ausschnitte im
- * fließenden Text (Tabellen als eine Zeile) erkennt Inline-XML (V8) als Läufe von Marken mit Elementtext nur vor dem
+ * fließenden Text (Tabellen als eine Zeile) erkennt Inline-XML als Läufe von Marken mit Elementtext nur vor dem
  * passenden Endtag; ihre Zeilen gibt es nur in der Darstellung (span.sc-br, Inhalt aus style.css), der Text bleibt eine
  * Zeile. Die Regeln der Inline-XML laufen mit dem Schalter u (Wiederholungen zählen Codepunkte wie Python). Eingerückt wird nach gängigen Regeln
  * (clang-format LLVM/Google): 4 je {-Ebene, public:/case eine Ebene ausgerückt, Namespace-Inhalt nicht eingerückt,
@@ -60,21 +60,26 @@
     "bare_gutter": "^([0-9]{1,3})$",
     "lower_word": "^[a-z]+[,.:]?$",
     "gutter": "^([0-9]{1,3})(\\s+|$)",
-    "xml_token": "(<%(?:(?!%>)[^\\n]){0,300}%>)|(<!(?:--|—)(?:(?!-->|—>)[^\\n]){0,300}(?:--|—)>)|(<\\?xml(?![A-Za-z0-9_])(?:(?!\\?>)[^\\n]){0,300}\\?>)|< ?/\\s*((?:[A-Z][A-Z0-9]*(?:(?:- ?| -)[A-Z0-9]+)*|[A-Za-z_][A-Za-z0-9_.\\-]*:[A-Za-z_][A-Za-z0-9_.\\-]*|\\.\\.\\.|…)|[a-z][A-Za-z0-9_.\\-]*)\\s*>|<((?:[A-Z][A-Z0-9]*(?:(?:- ?| -)[A-Z0-9]+)*|[A-Za-z_][A-Za-z0-9_.\\-]*:[A-Za-z_][A-Za-z0-9_.\\-]*|\\.\\.\\.|…)|[a-z][A-Za-z0-9_.\\-]*(?=(?:\\s|[▽△])+(?:[A-Za-z_][A-Za-z0-9_.:\\-]*(?:<%(?:(?!%>)[^\\n]){0,300}%>[A-Za-z0-9_.:\\-]*)*\\s*=\\s*(?:[\"“”](?:<%(?:(?!%>)[^\\n]){0,300}%>|[^\"“”<>]){0,300}(?:[\"“”]|(?=\\s*/?>))|'(?:<%(?:(?!%>)[^\\n]){0,300}%>|[^'<>]){0,300}'|<%(?:(?!%>)[^\\n]){0,300}%>)|<%(?:(?!%>)[^\\n]){0,300}%>)))((?:(?:\\s|[▽△])+(?:(?:[A-Za-z_][A-Za-z0-9_.:\\-]*(?:<%(?:(?!%>)[^\\n]){0,300}%>[A-Za-z0-9_.:\\-]*)*\\s*=\\s*(?:[\"“”](?:<%(?:(?!%>)[^\\n]){0,300}%>|[^\"“”<>]){0,300}(?:[\"“”]|(?=\\s*/?>))|'(?:<%(?:(?!%>)[^\\n]){0,300}%>|[^'<>]){0,300}'|<%(?:(?!%>)[^\\n]){0,300}%>)|<%(?:(?!%>)[^\\n]){0,300}%>)|\\.\\.\\.|…))*)\\s*(/?)>",
+    "xml_token": "(<%(?:(?!%>)[^\\n]){0,300}%>)|(<!(?:--|—)(?:(?!-->|—>)[^\\n]){0,300}(?:--|—)>)|(<\\?xml(?![A-Za-z0-9_])(?:(?!\\?>)[^\\n]){0,300}\\?>)|< ?/\\s*((?:[A-Z][A-Z0-9]*(?:(?:- ?| -)[A-Z0-9]+)*|[A-Za-z_][A-Za-z0-9_.\\-]*:[A-Za-z_][A-Za-z0-9_.\\-]*|(?:\\.\\.\\.|…\\.?))|[a-z][A-Za-z0-9_.\\-]*)\\s*>|<((?:[A-Z][A-Z0-9]*(?:(?:- ?| -)[A-Z0-9]+)*|[A-Za-z_][A-Za-z0-9_.\\-]*:[A-Za-z_][A-Za-z0-9_.\\-]*|(?:\\.\\.\\.|…\\.?))|[a-z][A-Za-z0-9_.\\-]*(?=(?:\\s|[▽△])+(?:[A-Za-z_][A-Za-z0-9_.:\\-]*(?:<%(?:(?!%>)[^\\n]){0,300}%>[A-Za-z0-9_.:\\-]*)*\\s*=\\s*(?:[\"“”](?:<%(?:(?!%>)[^\\n]){0,300}%>|[^\"“”<>]){0,300}(?:[\"“”]|(?=\\s*/?>))|'(?:<%(?:(?!%>)[^\\n]){0,300}%>|[^'<>]){0,300}'|<%(?:(?!%>)[^\\n]){0,300}%>)|<%(?:(?!%>)[^\\n]){0,300}%>)))((?:(?:\\s|[▽△])+(?:(?:[A-Za-z_][A-Za-z0-9_.:\\-]*(?:<%(?:(?!%>)[^\\n]){0,300}%>[A-Za-z0-9_.:\\-]*)*\\s*=\\s*(?:[\"“”](?:<%(?:(?!%>)[^\\n]){0,300}%>|[^\"“”<>]){0,300}(?:[\"“”]|(?=\\s*/?>))|'(?:<%(?:(?!%>)[^\\n]){0,300}%>|[^'<>]){0,300}'|<%(?:(?!%>)[^\\n]){0,300}%>)|<%(?:(?!%>)[^\\n]){0,300}%>)|(?:\\.\\.\\.|…\\.?)))*)\\s*(/?)>",
     "xml_attr": "(?:[A-Za-z_][A-Za-z0-9_.:\\-]*(?:<%(?:(?!%>)[^\\n]){0,300}%>[A-Za-z0-9_.:\\-]*)*\\s*=\\s*(?:[\"“”](?:<%(?:(?!%>)[^\\n]){0,300}%>|[^\"“”<>]){0,300}(?:[\"“”]|(?=\\s*/?>))|'(?:<%(?:(?!%>)[^\\n]){0,300}%>|[^'<>]){0,300}'|<%(?:(?!%>)[^\\n]){0,300}%>)|<%(?:(?!%>)[^\\n]){0,300}%>)",
     "xml_directive": "<%(?:(?!%>)[^\\n]){0,300}%>",
-    "xml_filler": "^(?:\\s|[▽△.…])*$",
+    "xml_filler": "^(?:\\s|[▽△.…\uf0b7])*$",
+    "xml_reversed_tag": "^\\s*>\\s+<xsd:[A-Za-z_][A-Za-z0-9_.\\-]*\\s+$",
     "xml_template_gap": "^\\s*(?:<%[^<>]{0,80}|[^<>]{0,80}%>)\\s*$",
     "xml_text": "^[^<>]{1,1200}$",
     "xml_mixed": "^[^<>]{1,60}$",
     "xml_example_label": "(?:(?:AR)?XML|XSD|[Ii]nstance|[Ss]chema)\\s{1,5}example\\s{0,3}:?(?:\\s|[▽△]){0,20}$",
+    "xml_target_fragment": "(?<![A-Za-z0-9_])[Tt]arget pattern:?\\s+((?:\\.\\.\\.|…\\.?)\\s+(?:[A-Za-z_][A-Za-z0-9_.:\\-]*(?:<%(?:(?!%>)[^\\n]){0,300}%>[A-Za-z0-9_.:\\-]*)*\\s*=\\s*(?:[\"“”](?:<%(?:(?!%>)[^\\n]){0,300}%>|[^\"“”<>]){0,300}(?:[\"“”]|(?=\\s*/?>))|'(?:<%(?:(?!%>)[^\\n]){0,300}%>|[^'<>]){0,300}'|<%(?:(?!%>)[^\\n]){0,300}%>)|<%(?:(?!%>)[^\\n]){0,300}%>)\\s+(?:\\.\\.\\.|…\\.?))(?!\\.)",
+    "flat_pseudocode": "(?<![A-Za-z0-9_])[Pp]seudo[ -]?code(?: below)?:[ \\t]+(//(?=[^\\n;]+;)[^\\n]*)",
+    "pseudocode_token": "\"(?:\\\\[^\\n]|[^\"\\\\])*\"|'(?:\\\\[^\\n]|[^'\\\\])*'|“[^”]*”|\\)\\s*\\{|[{};\"'“]",
+    "pseudocode_footnote": "(?<=[;{}])[ \\t]+[1-9][0-9]?[ \\t]*[A-Z][a-z]+(?:[ \\t]+[A-Za-z][A-Za-z-]*){3,30}[.!?][ \\t]+",
     "ident_char": "[A-Za-z0-9_]"
   };
   // rules:end
 
   // Regeln der Inline-XML (V8) mit u: Wiederholungen zählen Codepunkte wie Python (Zeichen außerhalb der BMP)
   const SC_UNICODE = { xml_token: 1, xml_attr: 1, xml_directive: 1, xml_filler: 1, xml_template_gap: 1, xml_text: 1,
-                       xml_mixed: 1, xml_example_label: 1 };
+                       xml_mixed: 1, xml_example_label: 1, xml_target_fragment: 1 };
   const scFlags = function (key) {
     return SC_UNICODE[key] ? "u" : "";
   };
@@ -512,7 +517,7 @@
 
   // Platzhalter „…“ wie „...“; Trennstellen aus dem PDF („SHORT- NAME“) ohne Leerzeichen
   const scXmlName = function (name) {
-    return name === "…" ? "..." : name.split(" ").join("");
+    return (name === "…" || name === "….") ? "..." : name.split(" ").join("");
   };
 
   // Vorlagenbefehl, Kommentar oder Deklaration (Gruppen 1 bis 3)
@@ -572,7 +577,7 @@
   };
 
   const scRunJoins = function (run, gap, m) {
-    if (scRe.xml_filler.test(gap)) return SC_FILLER;
+    if (scRe.xml_filler.test(gap) || scRe.xml_reversed_tag.test(gap)) return SC_FILLER;
     if (scRe.xml_template_gap.test(gap)) {
       run.signs++;
       return SC_FILLER;
@@ -624,6 +629,14 @@
     return scCodePoints(text.slice(run.start, run.end)) >= SC_INLINE_MIN && scRunXmlEnough(run);
   };
 
+  // In alten Tabellen kann nach einem XSD-Beispiel eine XML-Instanz mit Auslassungs-Tag folgen.
+  const scStartsXmlInstance = function (gap, current, previous) {
+    if (!gap.includes("\uf0b7")) return false;
+    const previousName = previous[4] || previous[5] || "";
+    const currentName = scXmlName(current[5] || "");
+    return currentName === "..." && previousName.startsWith("xsd:");
+  };
+
   // Lauf ab Marke i bis zur ersten, die nicht anschließt (höchstens bis limit)
   const scGrow = function (text, toks, i, limit) {
     const run = { start: toks[i].at, end: toks[i].at, tokens: [], tags: 0, signs: 0, pairs: 0, items: 0, texts: 0,
@@ -631,7 +644,9 @@
     scRunAdd(run, toks[i], SC_BREAK);
     let j = i + 1;
     for (; j < limit; j++) {
-      const join = scRunJoins(run, text.slice(run.end, toks[j].at), toks[j].m);
+      const gap = text.slice(run.end, toks[j].at), m = toks[j].m;
+      if (scStartsXmlInstance(gap, m, toks[j - 1].m)) break;
+      const join = scRunJoins(run, gap, m);
       if (join === SC_BREAK) break;
       run.joins.push(join);
       scRunAdd(run, toks[j], join);
@@ -639,7 +654,7 @@
     return { run: run, next: j };
   };
 
-  const scInlineRegion = function (text, lo, hi, out) {
+  const scXmlRegion = function (text, lo, hi, out) {
     const toks = scXmlTokens(text, lo, hi);
     let i = 0;
     while (i < toks.length) {
@@ -649,6 +664,65 @@
       if (scRunAccepted(g.run, text, scLabelled(text, lo, g.run.start))) out.push(g.run);
       i = g.next;
     }
+  };
+
+  const scTargetFragmentRe = new RegExp(scRe.xml_target_fragment.source, "gu");
+  const scFlatPseudocodeRe = new RegExp(scRe.flat_pseudocode.source, "g");
+  const scPseudocodeTokenRe = new RegExp(scRe.pseudocode_token.source, "g");
+  const scPseudocodeFootnoteRe = new RegExp(scRe.pseudocode_footnote.source, "g");
+
+  const scInlineXmlRegion = function (text, lo, hi, out) {
+    const part = text.slice(lo, hi);
+    const origin = lo;
+    for (const fragment of part.matchAll(scTargetFragmentRe)) {
+      const end = origin + fragment.index + fragment[0].length, start = end - fragment[1].length;
+      scXmlRegion(text, lo, start, out);
+      out.push({ start: start, end: end, lang: "xml" });
+      lo = end;
+    }
+    scXmlRegion(text, lo, hi, out);
+  };
+
+  const SC_PSEUDOCODE_BRACES = { "{": 1, ")": 1, "}": -1 };
+  const SC_PSEUDOCODE_MARKERS = [")", ";"];
+
+  // Ende des ersten Klammerblocks mit Blockkopf oder Anweisung.
+  const scPseudocodeEnd = function (line) {
+    let depth = 0, hasCode = false;
+    for (const match of line.matchAll(scPseudocodeTokenRe)) {
+      const token = match[0];
+      // Die Regel liest geschlossene Zeichenketten als ein Token; ein einzelnes Anführungszeichen bleibt übrig.
+      if (['"', "'", "“"].includes(token)) return null;
+      const first = token[0];
+      if (first === SC_PSEUDOCODE_MARKERS[Number(depth > 0)]) hasCode = true;
+      depth += SC_PSEUDOCODE_BRACES[first] ?? 0;
+      if (token === "}" && depth <= 0) return hasCode ? match.index + token.length : null;
+    }
+    return null;
+  };
+
+  const scAppendPseudocode = function (line, start, out) {
+    let at = start;
+    for (const footnote of line.matchAll(scPseudocodeFootnoteRe)) {
+      const note = start + footnote.index;
+      out.push({ start: at, end: note, lang: "c" });
+      at = note + footnote[0].length;
+    }
+    out.push({ start: at, end: start + line.length, lang: "c" });
+  };
+
+  const scInlineRegion = function (text, lo, hi, out) {
+    const origin = lo;
+    for (const pseudo of text.slice(lo, hi).matchAll(scFlatPseudocodeRe)) {
+      const length = scPseudocodeEnd(pseudo[1]);
+      if (length === null) continue;
+      const pseudoStart = origin + pseudo.index + pseudo[0].length - pseudo[1].length;
+      const end = pseudoStart + length;
+      scInlineXmlRegion(text, lo, pseudoStart, out);
+      scAppendPseudocode(pseudo[1].slice(0, length), pseudoStart, out);
+      lo = end;
+    }
+    scInlineXmlRegion(text, lo, hi, out);
   };
 
   const scInlineRuns = function (text, lineBlocks) {
@@ -740,14 +814,14 @@
   // Block mit Darstellungszeilen: Zeile i ist src[start_i, start_i+1) samt Leerraum am Ende; nl: im Text steht vor der
   // Zeile schon ein Zeilenwechsel (dann kein span.sc-br)
   const scInlineBlock = function (src, run) {
-    const starts = scInlineStarts(src, run);
+    const starts = run.tokens ? scInlineStarts(src, run) : [{ at: run.start, indent: 0 }];
     const lines = starts.map(function (s, i) {
       const end = i + 1 < starts.length ? starts[i + 1].at : run.end;
       const text = src.slice(s.at, end);
       const nl = i > 0 && /\n[^\S\n]*$/.test(src.slice(starts[i - 1].at, s.at));
       return { start: s.at, end: end, codeAt: s.at, gut: 0, text: text, code: scTrim(text), kind: "X", indent: s.indent, nl: nl };
     });
-    return { lang: "xml", inline: true, start: run.start, end: run.end, lines: lines };
+    return { lang: run.lang || "xml", inline: true, start: run.start, end: run.end, lines: lines };
   };
 
   // ---------------------------------------------------------------- Einrückung C-artig

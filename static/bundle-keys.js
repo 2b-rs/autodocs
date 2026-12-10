@@ -111,7 +111,7 @@
     return doc(document) + "/" + left + "__" + right;
   }
 
-  function fassungKey(document, release) { return doc(document) + "/~fassung/" + part("Release", release, false); }
+  function fassungKey(document, release) { return doc(document) + "/~fassung/" + part("Release", release, false); } function stammKey(document) { return "~stamm/" + canonicalDoc(document); }
 
   function uebersetzungKey(lang, quelle, art, ident, sourceFp) {
     if (art !== "doc" && art !== "modul") throw new Error("Art muss doc oder modul sein, ist " + JSON.stringify(art));
@@ -163,7 +163,7 @@
     einheitenKey: einheitenKey,
     lesefolgeKey: lesefolgeKey,
     routeKey: routeKey,
-    paarKey: paarKey, fassungKey: fassungKey,
+    paarKey: paarKey, fassungKey: fassungKey, stammKey: stammKey,
     uebersetzungKey: uebersetzungKey,
     leitfadenKey: leitfadenKey,
     seitenSlotKey: seitenSlotKey, seitenKarteKey: routeKey,

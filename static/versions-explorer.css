@@ -83,6 +83,54 @@
   margin-top: 0.35rem;
 }
 
+.ve-snip-shot {
+  block-size: 10rem;
+  margin-bottom: 0.35rem;
+  overflow: auto;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  background: var(--bg-subtle);
+}
+
+.ve-snip-shot[data-unit-id] > img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ve-snapshot-detail,
+.ve-snapshot-frame {
+  position: relative;
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.ve-snapshot-frame .ve-wordbox { display: none; }
+.ve-snapshot-frame:has(.fia-loaded) .ve-wordbox { display: block; }
+.ve-snapshot-frame .ve-snip-shot {
+  block-size: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
+.ve-snapshot-frame .ve-snip-shot[data-unit-id] > img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 10rem;
+}
+.ve-snapshot-full {
+  position: absolute;
+  inset: 0;
+}
+.ve-snapshot-detail img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 34rem;
+}
+
 .ve-shot-badge {
   display: inline-flex;
   align-items: center;
@@ -431,6 +479,10 @@ html[data-theme="dark"] .ve-wordbox,
   --rd-deny: #b91c1c;
   --rd-deny-bg: #fee2e2;
   --rd-deny-glow: rgba(185, 28, 28, .35);
+  --rd-changed: #78350f;
+  --rd-changed-line: #b45309;
+  --rd-changed-bg: #fef3c7;
+  --rd-changed-hover: #fde68a;
   min-width: 0;
 }
 [data-theme="dark"] .ve-rd {
@@ -444,6 +496,18 @@ html[data-theme="dark"] .ve-wordbox,
   --rd-deny: #fca5a5;
   --rd-deny-bg: rgba(248, 113, 113, .3);
   --rd-deny-glow: rgba(248, 113, 113, .5);
+  --rd-changed: #fde68a;
+  --rd-changed-line: #fbbf24;
+  --rd-changed-bg: #451a03;
+  --rd-changed-hover: #78350f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ve-rd {
+    --rd-changed: #fde68a;
+    --rd-changed-line: #fbbf24;
+    --rd-changed-bg: #451a03;
+    --rd-changed-hover: #78350f;
+  }
 }
 .ve-rd-crumb { font-size: .85rem; margin: .2rem 0 .4rem; }
 .ve-rd-crumb a::before { content: "\2039\00a0"; }
@@ -576,17 +640,33 @@ html[data-theme="dark"] .ve-wordbox,
 .ve-rd-doc { grid-column: 2; }
 .ve-rd-crumb, .ve-rd-title, .ve-rd-meta, .ve-rd-bar, .ve-rd-keys, .ve-rd-status { max-width: 48rem; margin-inline: auto; }
 .ve-rd-bar .ve-rd-field-chap { flex-basis: 12rem; }
-.ve-rd-nb { position: absolute; z-index: 5; display: inline-flex; align-items: center; padding: .1rem .55rem; border: 1px solid var(--rd-focus-line); border-radius: 999px; background: var(--bg-surface); color: var(--color-ink); font-size: .78rem; line-height: 1.45; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
+.ve-rd-nb-group { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: .18rem; max-width: 12.5rem; }
+.ve-rd-nb-group-left { align-items: flex-end; }
+.ve-rd-nb-group-right { align-items: flex-start; }
+.ve-rd-nb-group.is-sheet { position: fixed; z-index: 31; max-width: calc(50vw - 12px); }
+.ve-rd-nb-group-left.is-sheet { align-items: flex-start; }
+.ve-rd-nb-group-right.is-sheet { align-items: flex-end; }
+.ve-rd-nb-group[hidden] { display: none; }
+.ve-rd-nb { display: inline-flex; align-items: center; padding: .1rem .55rem; border: 1px solid var(--rd-focus-line); border-radius: 999px; background: var(--bg-surface); color: var(--color-ink); font-size: .78rem; line-height: 1.45; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
 .ve-rd-nb[href]:hover { background: var(--rd-focus); }
 .ve-rd-nb:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
-.ve-rd-nb.is-changed { border-style: dashed; }
+.ve-rd-nb.is-changed { border-style: dashed; border-color: var(--rd-changed-line); background: var(--rd-changed-bg); color: var(--rd-changed); }
+.ve-rd-nb.is-changed[href]:hover { background: var(--rd-changed-hover); }
 .ve-rd-nb.is-wait, .ve-rd-nb.is-stop, .ve-rd-nb.is-failed { border-color: var(--border-default); color: var(--color-ink-muted); }
 .ve-rd-nb.is-failed { cursor: pointer; }
 .ve-rd-nb.is-stop { font-size: .95rem; padding: 0 .45rem; }
-.ve-rd-nb.is-sheet { position: fixed; z-index: 31; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.ve-rd-nb.is-sheet { box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
 /* Prüfung 05.12., zweite Runde: lädt das Ziel eines Releasewechsels, bleibt der leuchtende Pfeil fest an seiner Stelle. */
 .ve-rd-nb.is-held { position: fixed; z-index: 31; }
 .ve-rd-nb[hidden] { display: none; }
+/* Untertitel und Vergleichslink zu geänderten Nachbarsätzen (satz-nachfolger-1209). */
+.ve-rd-nb-meta { display: flex; flex-direction: column; gap: .08rem; padding: .18rem .48rem; border: 1px solid var(--rd-changed-line); border-radius: 8px; background: var(--rd-changed-bg); color: var(--rd-changed); font-size: .72rem; line-height: 1.3; max-width: 100%; box-sizing: border-box; }
+.ve-rd-nb-group-left:not(.is-sheet) .ve-rd-nb-meta, .ve-rd-nb-group-right.is-sheet .ve-rd-nb-meta { text-align: end; }
+.ve-rd-nb-group.is-sheet .ve-rd-nb-meta { box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.ve-rd-nb-meta[hidden], .ve-rd-nb-cmp[hidden] { display: none; }
+.ve-rd-nb-sub { font-weight: 500; overflow-wrap: anywhere; }
+.ve-rd-nb-cmp { color: var(--rd-changed); text-decoration: underline; font-weight: 600; overflow-wrap: anywhere; }
+.ve-rd-nb-cmp:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; border-radius: 2px; }
 /* Wunsch 05.12.: nach Klick oder Taste leuchtet der Pfeil, bis das neue Release gezeichnet ist (is-busy); am Anschlag
    blinkt er zweimal kurz rötlich (is-deny), es passiert nichts. Bei reduzierter Bewegung nur ein Farbwechsel. */
 .ve-rd-nb.is-busy { border-color: var(--rd-focus-line); background: var(--rd-focus); color: var(--color-ink); animation: ve-rd-nb-busy .45s ease-in-out infinite alternate; }
@@ -609,7 +689,10 @@ html[data-theme="dark"] .ve-wordbox,
   .ve-rd-unit.is-target::after { inset-inline-start: -.45rem; }
 }
 
-/* Blatt einer Aussage (versions.html?tab=st&id=ST-…), über dem Explorer */
+/* Blatt einer Aussage (versions.html?tab=st&id=ST-…), im Aussagen-Slot unter der Reiterleiste */
+.ve-app[data-st-mode="1"] { min-height: 65vh; }
+.ve-statement-slot { margin: 0; }
+.ve-statement-slot[hidden] { display: none; }
 .ve-statement {
   margin: 0 0 16px;
   padding: 12px 16px;
@@ -623,9 +706,9 @@ html[data-theme="dark"] .ve-wordbox,
 .ve-statement blockquote { margin: 4px 0; padding-left: 10px; border-left: 2px solid var(--border, #d6d3cc); }
 /* Zusatzreiter Ontologie und Änderungssätze (static/onto-explorer.js, eigenes Stylesheet onto-explorer.css) */
 .ve-xpanel{min-width:0}
-.ve-onto-terms{margin:.9rem 0 0;padding:.5rem .7rem;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-canvas);font-size:.86rem}
-.ve-onto-terms summary{cursor:pointer;font-weight:600}
-.ve-onto-terms summary:focus-visible,.ve-onto-terms a:focus-visible,.ve-doc-cs a:focus-visible{outline:2px solid var(--color-teal-600);outline-offset:2px}
+.ve-onto-terms{margin:.9rem 0 0;padding:.55rem .75rem;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-canvas);font-size:.86rem}
+.ve-onto-terms-head{margin:0;font-size:.86rem;font-weight:600;color:var(--color-ink);text-transform:none;letter-spacing:normal}
+.ve-onto-terms a:focus-visible,.ve-doc-cs a:focus-visible{outline:2px solid var(--color-teal-600);outline-offset:2px}
 .ve-onto-terms-body{margin:.4rem 0 0}
 .ve-onto-terms-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem .9rem}
 .ve-onto-terms-list a{color:var(--color-teal-600);font-weight:600}

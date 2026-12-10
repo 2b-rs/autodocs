@@ -61,13 +61,9 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 
   // ------------------------------------------------------------------ Daten
   const LsData = function (ctx, stem) {
-    this.ctx = ctx;
-    this.stem = stem;
-    this.page = window.Wortlaut.page(ctx.root);
-    this.family = window.Wortlaut.family(this.page, "einheiten");
-    this.raw = null;
-    this.rows = {};
-    this.keyMap = null;
+    this.ctx = ctx; this.stem = stem;
+    this.page = window.Wortlaut.page(ctx.root); this.family = window.Wortlaut.family(this.page, "einheiten");
+    this.raw = null; this.rawLf = {}; this.rows = {}; this.keyMap = null;
   };
 
   // Alle Lesefolgen des Dokuments liegen nebeneinander im letzten Paket des Stamms: ein Abruf.
@@ -89,14 +85,20 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     return window.Wortlaut.resolveUnit(JSON.parse(all[release]), this.family, key);
   };
 
-  LsData.prototype.lesefolge = function (release) {
+  // Aufgelöste Lesefolge einschließlich trace-Zeilen (braucht static/lesesicht-kette.js für die Prüfsummen).
+  LsData.prototype.rawLesefolge = function (release) {
     const self = this;
-    if (!this.rows[release]) {
-      this.rows[release] = this.releases().then(function (all) { return self.resolve(all, release); })
-        .then(function (entry) { return window.LesesichtKern.readingRows(entry); });
-      this.rows[release].catch(function () { delete self.rows[release]; });
+    if (!this.rawLf[release]) (this.rawLf[release] = this.releases().then(function (all) { return self.resolve(all, release); })).catch(function () { delete self.rawLf[release]; });
+    return this.rawLf[release];
+  };
+
+  LsData.prototype.lesefolge = function (release) {
+    const rows = this.rows;
+    if (!rows[release]) {
+      (rows[release] = this.rawLesefolge(release).then(function (entry) { return window.LesesichtKern.readingRows(entry); }))
+        .catch(function () { delete rows[release]; });
     }
-    return this.rows[release];
+    return rows[release];
   };
 
   // Schlüssel ohne p: einmal je Dokument über das Präfix (alle Pakete des Stamms).
@@ -617,9 +619,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     WINDOW: WINDOW,
     // Bis zu dieser Breite ist das Fenster zur Aussage ein Blatt am unteren bzw. oberen Rand (lesesicht-fenster.js).
     SHEET: "(max-width: 640px)",
-    View: LsView,
-    patch: lsPatch,
-    current: null,
+    View: LsView, Data: LsData, patch: lsPatch, current: null,
     mount: function (box, ctx) {
       let view = window.Lesesicht.current;
       if (!view || view.box !== box) view = window.Lesesicht.current = new LsView(box, ctx);

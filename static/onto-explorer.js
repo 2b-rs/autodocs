@@ -606,7 +606,7 @@
       esc(t("onto_find_ph")) + '" aria-label="' + esc(t("onto_find_ph")) + '">' +
       '<ul class="ox-switch-list" id="ox-switch-list" role="listbox" data-ox="hits" aria-label="' + esc(t("onto_find_hits")) + '"></ul>' +
       '<p class="ox-switch-hint" data-ox="qhint" role="status">' + esc(t("onto_find_hint")) + "</p></dialog>" +
-      '<div class="ox-card" data-ox="card" role="dialog" aria-modal="false" aria-label="' + esc(t("onto_preview")) + '" hidden></div>' +
+      '<div class="ox-card" data-ox="card" role="dialog" aria-modal="false" aria-label="' + esc(t("onto_preview")) + '" hidden></div><div class="ox-evtip" id="ox-evtip" data-ox="evtip" role="tooltip" hidden></div>' +
       "</div>";
     var ui = {};
     panel.querySelectorAll("[data-ox]").forEach(function (el) { ui[el.getAttribute("data-ox")] = el; });
@@ -1264,7 +1264,7 @@
           if (!el.isConnected) return;
           if (!hit) { el.insertAdjacentHTML("beforeend", ' <span class="ve-muted">(' + esc(t("onto_prov_nodoc")) + ")</span>"); el.className = "ox-pl-none"; return; }
           var a = document.createElement("a");
-          a.className = "ox-pl"; a.setAttribute("data-pl", "doc");
+          a.className = "ox-pl"; a.setAttribute("data-pl", "doc"); a.setAttribute("data-doc-id", el.getAttribute("data-doc-id"));
           a.href = host.pageHref("?tab=doc&hn=" + encodeURIComponent(hit.hn) + "&hr=" + encodeURIComponent(hit.hr));
           a.textContent = t("onto_prov_doc") + " " + el.textContent;
           el.replaceWith(a);

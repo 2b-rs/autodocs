@@ -25,18 +25,62 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   const GAP = 8;
   const SIDES = ["left", "right"];
 
-  const lnPill = function (side) {
-    const el = document.createElement("a");
-    el.className = "ve-rd-nb ve-rd-nb-" + side;
-    el.setAttribute("dir", "ltr");
-    el.hidden = true;
+  const lnUi = function (el) {
+    const root = document.documentElement;
+    el.setAttribute("lang", root.getAttribute("lang") || "");
+    el.setAttribute("dir", root.getAttribute("dir") || "auto");
     return el;
+  };
+
+  const lnClearPos = function (el) {
+    el.style.top = "";
+    el.style.left = "";
+    el.style.right = "";
+    el.style.bottom = "";
+  };
+
+  const lnCompareHref = function (cmp) {
+    if (!cmp || !cmp.cp) return "";
+    const q = new URLSearchParams();
+    q.set("tab", "cs");
+    q.set("cp", cmp.cp);
+    if (cmp.cu) q.set("cu", cmp.cu);
+    return window.location.pathname + "?" + q.toString().replace(/%2F/gi, "/").replace(/%3A/gi, ":").replace(/%7E/gi, "~");
+  };
+
+  const lnGroup = function (side) {
+    const wrap = document.createElement("div");
+    wrap.className = "ve-rd-nb-group ve-rd-nb-group-" + side;
+    wrap.setAttribute("dir", "ltr");
+    wrap.hidden = true;
+    const pill = document.createElement("a");
+    pill.className = "ve-rd-nb ve-rd-nb-" + side;
+    pill.setAttribute("dir", "ltr");
+    pill.hidden = true;
+    const meta = lnUi(document.createElement("div"));
+    meta.className = "ve-rd-nb-meta";
+    meta.hidden = true;
+    const sub = document.createElement("span");
+    sub.className = "ve-rd-nb-sub";
+    const cmp = document.createElement("a");
+    cmp.className = "ve-rd-nb-cmp";
+    cmp.hidden = true;
+    meta.appendChild(sub);
+    meta.appendChild(cmp);
+    wrap.appendChild(pill);
+    wrap.appendChild(meta);
+    return { wrap: wrap, pill: pill, meta: { box: meta, sub: sub, cmp: cmp } };
   };
 
   LsView.prototype.buildNeighbours = function () {
     const self = this;
     const layout = this.doc.parentNode;
-    this.nbEls = { left: layout.appendChild(lnPill("left")), right: layout.appendChild(lnPill("right")) };
+    const left = lnGroup("left"), right = lnGroup("right");
+    layout.appendChild(left.wrap);
+    layout.appendChild(right.wrap);
+    this.nbGroups = { left: left.wrap, right: right.wrap };
+    this.nbEls = { left: left.pill, right: right.pill };
+    this.nbMeta = { left: left.meta, right: right.meta };
     SIDES.forEach(function (side) {
       self.nbEls[side].addEventListener("click", function (ev) {
         if (ev.currentTarget.hasAttribute("href")) return;  // Sprungziel: onNavClick
@@ -115,7 +159,8 @@ if (typeof window !== "undefined" && window.Lesesicht) {
       self.neighbour(self.sideDir(side)).then(function (res) {
         if (self.focusRef !== ref || self.nbRound !== round) return;
         self.paintNeighbour(side, res);
-        self.placeNeighbours();
+        if (self.placeBox) self.placeBox();
+        else self.placeNeighbours();
       });
     });
   };
@@ -126,9 +171,17 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     if (!this.nbEls) return;
     SIDES.forEach(function (side) {
       const el = this.nbEls[side];
-      if (this.holdsPill(side)) return this.holdPill(el, this.nbAt);
+      const group = this.nbGroups[side];
+      const meta = this.nbMeta[side];
+      meta.box.hidden = true;
+      if (this.holdsPill(side)) {
+        group.hidden = false;
+        return this.holdPill(el, this.nbAt);
+      }
+      group.hidden = true;
       el.hidden = true;
       el.classList.remove("is-held");
+      lnClearPos(el);
     }, this);
   };
 
@@ -147,10 +200,10 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     el.style.bottom = "";
   };
 
-  // Text der Schaltfläche: Pfeil auf der Seite, auf der sie steht; »≈« bei geändertem Wortlaut derselben Anforderung.
+  // Text der Schaltfläche: Pfeil auf der Seite, auf der sie steht; »≈« bei geändertem Wortlaut.
   const lnText = function (side, label, changed) {
-    const name = (changed ? "≈ " : "") + label;
-    return side === "left" ? "← " + name : name + " →";
+    const name = (changed ? "≈\u00a0" : "") + label;
+    return side === "left" ? "←\u00a0" + name : name + "\u00a0→";
   };
 
   LsView.prototype.stopLabel = function (dir, rel) {
@@ -162,19 +215,22 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   // kein Treffer).
   LsView.prototype.paintNeighbour = function (side, res) {
     const el = this.nbEls[side];
+    const group = this.nbGroups[side];
+    const meta = this.nbMeta[side];
     const hit = res.wait ? null : res.hit;
     const named = !hit && !!res.rel && (!!res.wait || !!res.failed);
+    group.hidden = false;
     el.hidden = false;
     el.classList.toggle("is-wait", named && !res.failed);
     el.classList.toggle("is-failed", named && !!res.failed);
     el.classList.toggle("is-stop", !hit && !named);
     el.classList.toggle("is-changed", !!hit && !hit.exact);
-    if (hit) this.paintJump(el, side, res);
-    else this.paintStill(el, side, res, named);
+    if (hit) this.paintJump(el, meta, side, res);
+    else this.paintStill(el, meta, side, res, named);
   };
 
   // Ohne Sprungziel: während der Suche und nach einem Ladefehler der Name des Nachbar-Release, sonst der Anschlag.
-  LsView.prototype.paintStill = function (el, side, res, named) {
+  LsView.prototype.paintStill = function (el, meta, side, res, named) {
     const rel = this.releaseLabel(res.rel);
     const key = res.failed ? "rd_rel_failed" : "rd_rel_search";
     const label = named ? this.t(key, { rel: rel }) : this.stopLabel(this.sideDir(side), res.rel);
@@ -184,17 +240,49 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     el.textContent = named ? lnText(side, rel, false) : (side === "left" ? "\u21e4" : "\u21e5");
     el.setAttribute("aria-label", label);
     el.title = label;
+    meta.box.hidden = true;
+    meta.cmp.hidden = true;
+    meta.cmp.removeAttribute("href");
   };
 
-  LsView.prototype.paintJump = function (el, side, res) {
+  LsView.prototype.paintMeta = function (meta, side, res, name) {
+    const hit = res.hit;
+    if (!hit || hit.exact) {
+      meta.box.hidden = true;
+      meta.cmp.hidden = true;
+      meta.cmp.removeAttribute("href");
+      return;
+    }
+    const dir = this.sideDir(side);
+    meta.sub.textContent = this.t(dir > 0 ? "rd_nb_changed_in" : "rd_nb_changed_since", { rel: name });
+    const cmpHref = lnCompareHref(hit.compare);
+    if (cmpHref) {
+      const fromName = this.releaseLabel(hit.compare.from);
+      const toName = this.releaseLabel(hit.compare.to);
+      const cmpLabel = this.t("rd_nb_compare_label", { from: fromName, to: toName });
+      meta.cmp.href = cmpHref;
+      meta.cmp.textContent = this.t("rd_nb_compare");
+      meta.cmp.setAttribute("aria-label", cmpLabel);
+      meta.cmp.title = cmpLabel;
+      meta.cmp.hidden = false;
+    } else {
+      meta.cmp.hidden = true;
+      meta.cmp.removeAttribute("href");
+    }
+    meta.box.hidden = false;
+  };
+
+  LsView.prototype.paintJump = function (el, meta, side, res) {
     const name = this.releaseLabel(res.rel);
-    const text = this.t(res.hit.exact ? "rd_nb_same" : "rd_nb_changed", { rel: name });
+    const labelKey = res.hit.exact ? "rd_nb_same" : (res.hit.chain ? "rd_nb_changed_chain" : "rd_nb_changed");
+    const text = this.t(labelKey, { rel: name });
     el.removeAttribute("role");
     el.href = this.ctx.href(this.releasePatch(res.rel, res.hit));
     el.setAttribute("data-rd-nb", String(this.sideDir(side)));
     el.textContent = lnText(side, name, !res.hit.exact);
     el.setAttribute("aria-label", text);
     el.title = text;
+    this.paintMeta(meta, side, res, name);
   };
 
   // Breit: außerhalb des Textkastens auf Höhe der ersten Zeile der Aussage. Reicht der Rand nicht, fest am Rand des
@@ -204,25 +292,29 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     if (!span) return this.hideNeighbours();
     const layout = this.doc.parentNode.getBoundingClientRect();
     const doc = this.doc.getBoundingClientRect();
-    const need = Math.max(this.nbEls.left.offsetWidth, this.nbEls.right.offsetWidth) + GAP;
+    const need = Math.max(this.nbGroups.left.offsetWidth, this.nbGroups.right.offsetWidth) + GAP;
     const room = Math.min(doc.left - layout.left, layout.right - doc.right);
     const sheet = room < need;
-    SIDES.forEach(function (side) { this.nbEls[side].classList.toggle("is-sheet", sheet); }, this);
+    SIDES.forEach(function (side) {
+      this.nbGroups[side].classList.toggle("is-sheet", sheet);
+      this.nbEls[side].classList.toggle("is-sheet", sheet);
+      this.nbEls[side].classList.remove("is-held");
+      lnClearPos(this.nbEls[side]);
+    }, this);
     if (sheet) this.placeOnSheet();
     else {
       const top = Math.round(span.getBoundingClientRect().top - layout.top - 2) + "px";
-      this.placePill(this.nbEls.left, top, doc.left - layout.left - this.nbEls.left.offsetWidth - GAP);
-      this.placePill(this.nbEls.right, top, doc.right - layout.left + GAP);
+      this.placeGroup(this.nbGroups.left, top, doc.left - layout.left - this.nbGroups.left.offsetWidth - GAP);
+      this.placeGroup(this.nbGroups.right, top, doc.right - layout.left + GAP);
     }
     if (this.nbBusy) this.nbAt = this.nbEls[this.nbBusy].getBoundingClientRect();
   };
 
-  LsView.prototype.placePill = function (el, top, left) {
-    el.classList.remove("is-held");
-    el.style.top = top;
-    el.style.left = Math.round(left) + "px";
-    el.style.right = "";
-    el.style.bottom = "";
+  LsView.prototype.placeGroup = function (group, top, left) {
+    group.style.top = top;
+    group.style.left = Math.round(left) + "px";
+    group.style.right = "";
+    group.style.bottom = "";
   };
 
   // Unten am Browserfenster; liegt das Fenster als Blatt am Rand, auf dessen Innenseite (oben: darunter).
@@ -231,12 +323,11 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     const off = Math.round((sheet ? sheet.size : 0) + GAP) + "px";
     const top = !!sheet && sheet.edge === "top";
     SIDES.forEach(function (side) {
-      const el = this.nbEls[side];
-      el.classList.remove("is-held");
-      el.style.top = top ? off : "";
-      el.style.bottom = top ? "" : off;
-      el.style.left = side === "left" ? GAP + "px" : "";
-      el.style.right = side === "right" ? GAP + "px" : "";
+      const group = this.nbGroups[side];
+      group.style.top = top ? off : "";
+      group.style.bottom = top ? "" : off;
+      group.style.left = side === "left" ? GAP + "px" : "";
+      group.style.right = side === "right" ? GAP + "px" : "";
     }, this);
   };
 

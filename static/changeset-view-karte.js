@@ -209,7 +209,10 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   // ------------------------------------------------------------------ Einstieg aus der Adresse
   PairView.prototype.wanted = function (st) {
     const m = /^(from|to):(.+)$/.exec(st.cu || "");
-    if (m) return [m[1], m[2]];
+    if (m) {
+      const sm = /^(.+)~(\d+)$/.exec(m[2]);
+      return sm ? [m[1], sm[1], m[2]] : [m[1], m[2], ""];
+    }
     const hits = st.cst ? this.pair.statementUnits[st.cst] : null;
     return hits && hits.length ? hits[0] : null;
   };
@@ -235,6 +238,12 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     return dom.units[uid] || dom.placed[uid] ? uid : dom.version.ids[0];
   };
 
+  PairView.prototype.initialTarget = function (side, uid, want) {
+    const unitEl = this.cols[side].unit(uid);
+    const sentEl = want && want[2] && unitEl ? unitEl.querySelector('[data-c="' + CSS.escape(want[2]) + '"]') : null;
+    return sentEl || P.targetIn(unitEl);
+  };
+
   PairView.prototype.focusFromState = function (first) {
     const self = this;
     const st = this.ctx.get() || {};
@@ -246,7 +255,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     if (!uid) return Promise.resolve();
     return dom.load(Math.max(0, dom.windowOf(uid))).then(function () {
       self.markStatement(st.cst);
-      return self.place(side, P.targetIn(self.cols[side].unit(uid)), { focus: false, noScroll: !want });
+      return self.place(side, self.initialTarget(side, uid, want), { focus: false, noScroll: !want });
     }).then(function () { document.documentElement.setAttribute("data-cv-ready", "1"); });
   };
 

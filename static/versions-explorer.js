@@ -86,10 +86,12 @@ function veSpecLines(text, prose) {
   return out;
 }
 // Detailansicht einsetzen; danach die Codeblöcke aus veSpecTextHtml (Snippet, Teile, Wortlaut des Elements) einrücken
+// und nicht klappbare Ontologie-Rückverweise (.ve-onto-terms) automatisch nachladen.
 function veSetDetail(box, html) {
   box.innerHTML = html;
   var SC = typeof window !== "undefined" ? window.SpecCode : null;
   if (SC) SC.upgrade(box);
+  if (typeof window !== "undefined" && typeof window.VEOntoTermsMount === "function") window.VEOntoTermsMount(box);
 }
 
 // Format 2 der Ontologie-Familie: Kennungen der Provenienzzeile tragen kein Präfix (FC-/ST-/SU-), Dokument und
@@ -199,7 +201,7 @@ function veEvGap(field, ui) {
   return '<span class="ve-muted">' + ui.esc(ui.t("onto_prov_gap", { field: field })) + "</span>";
 }
 function veEvStatement(id, ui, from) {
-  return '<a class="ox-pl" data-pl="st" href="' + ui.esc(ui.pageHref("?tab=st&id=" + encodeURIComponent(id) + (from || ""))) + '">' +
+  return '<a class="ox-pl" data-pl="st" data-st-id="' + ui.esc(id) + '" href="' + ui.esc(ui.pageHref("?tab=st&id=" + encodeURIComponent(id) + (from || ""))) + '">' +
     ui.esc(ui.t("onto_prov_st")) + " " + ui.esc(id) + "</a>";
 }
 function veEvElement(id, ui) {
@@ -230,7 +232,7 @@ function veEvProvHtml(rows, edge, ui) {
     byRel[key].push(r);
   });
   order.forEach(function (rel) {
-    html += '<div class="ox-prov-rel"><h5>' + ui.esc(rel || ui.t("onto_prov_norel")) + '</h5><ul class="ox-plain">' +
+    html += '<div class="ox-prov-rel" data-rel="' + ui.esc(rel) + '"><h5>' + ui.esc(rel || ui.t("onto_prov_norel")) + '</h5><ul class="ox-plain">' +
       byRel[rel].map(function (r) { return "<li>" + veEvParts(r, ui).join(" · ") + "</li>"; }).join("") + "</ul></div>";
   });
   return html + veEvCap(edge.pv.length, edge.pvn, ui);
@@ -255,7 +257,7 @@ function veEvHead(g, ui) {
 }
 function veEvGroupRow(g, info, ui) {
   var head = veEvHead(g, ui);
-  return '<li class="ox-bg-row" data-series="' + (g.series ? 1 : 0) + '">' + veEvWords(g, info, ui) +
+  return '<li class="ox-bg-row" data-series="' + (g.series ? 1 : 0) + '" data-rel="' + ui.esc(g.rel || "") + '">' + veEvWords(g, info, ui) +
     '<p class="ox-bg-head"><span class="ox-bg-span">' + ui.esc(head) + "</span> " + veEvRead(g, ui) + "</p>" +
     '<p class="ox-bg-links">' + veEvParts([null, g.st, g.el, g.doc, g.rel, g.page, g.row], ui, veOntoFromQuery(g)).join(" · ") +
     "</p></li>";
@@ -313,6 +315,205 @@ function veStoredPair(rec, from, to) {
   var known = (rec.versions || []).map(function (v) { return v.release; }).concat((rec.lifecycle || {}).dropped_in || []);
   return [from && veReleaseStored(from, known), to && veReleaseStored(to, known)];
 }
+// Spanne der Elementzeile (explorer-zeile-1208) als Stücke, zwischen denen die Metazeile umbrechen darf: ein
+// Stück, oder zwei (Start mit Wartungslinie und Vorgänger-Link, »–Ende«), wenn der Start eine Wartungslinie trägt;
+// nie in einem Release, Badge oder Link. Das HTML aller Stücke hintereinander ist die Spanne der einzeiligen Zeile.
+// Ein Release einer Wartungslinie trägt Badge und Vorgänger-Link wie releaseMarkHtml; der Link nennt in title und
+// aria-label Release, Linie mit Abzweig und Vorgänger (»R3.2.3 · Wartungslinie CP-3.x, zweigt von 3.1 ab ·
+// Vorgänger R3.1.5«), damit der Abzweig, sonst nur im title des Badges, auch per Tastatur und Screenreader
+// erreichbar ist.
+// Außerhalb der Fabrik; der Kern liefert Linie (branchInfo) und Vorgänger (predecessorTag).
+var VE_HTML_ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+function veEscHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function veEscChar(c) { return VE_HTML_ESC[c]; });
+}
+function veReleaseRowMarkHtml(rel, tr, core) {
+  var nav = core.branchInfo(rel);
+  if (!nav) return veEscHtml(veReleaseShown(rel));
+  var pred = core.predecessorTag(rel, nav.platform);
+  var tip = nav.fork ? tr("rel_branch_tip", { line: nav.line, fork: nav.fork })
+    : tr("rel_branch_nofork", { line: nav.line });
+  var html = veEscHtml(rel) + ' <span class="ve-branch-badge" title="' + veEscHtml(tip) + '">' + veEscHtml(nav.line) +
+    "</span>";
+  if (!pred) return html;
+  var predText = tr("rel_pred", { rel: pred }), label = veEscHtml([rel, tip, predText].join(" · "));
+  return html + ' <a class="ve-pred-link" data-pred-of="' + veEscHtml(rel) + '" href="#release=' + veEscHtml(pred) +
+    '" title="' + label + '" aria-label="' + label + '">' + veEscHtml(predText) + "</a>";
+}
+function veReleaseRowSpanParts(relA, relB, tr, core) {
+  var start = veReleaseRowMarkHtml(relA, tr, core);
+  if (relA === relB) return [start];
+  var end = "–" + veReleaseRowMarkHtml(relB, tr, core);
+  return core.branchInfo(relA) ? [start, end] : [start + end];
+}
+
+function veAppendSnippetGap(segs, gap, entry, screenshot, crop) {
+  var reason = entry.m === "page_excerpt" ? "page_excerpt" : "none";
+  if (gap && gap.reason === reason) {
+    gap.releases.push(entry.r);
+    if (screenshot && !gap.screenshot) gap.screenshot = screenshot;
+    if (crop && !gap.crop_key) Object.assign(gap, crop);
+    return gap;
+  }
+  gap = { type: "nocapture", reason: reason, releases: [entry.r], page: entry.p || null, screenshot: screenshot };
+  if (crop) Object.assign(gap, crop);
+  segs.push(gap);
+  return gap;
+}
+
+function veCropBadgePage(seg, info, epochIndex) {
+  var rawPage = epochIndex != null ? seg.crop_page :
+    (seg.crop_page != null ? seg.crop_page : (seg.page != null ? seg.page : info.page));
+  return (typeof rawPage === "number" && Number.isInteger(rawPage) && rawPage > 0)
+    ? 'data-unit-page="' + rawPage + '" ' : '';
+}
+
+function veSnippetSnapshot(attrs, alt, linkClass) {
+  return '<div class="ve-snip-shot" ' + attrs +
+    'data-fig-alt="' + alt + '" data-fig-size="thumb" ' +
+    'data-full-target="[data-role=sniprev] .' + linkClass + '"></div>';
+}
+
+function veSnapshotFrame(image, rect) {
+  if (!rect) return image;
+  var style = ["left", "top", "width", "height"].map(function (prop, i) {
+    return prop + ":" + Number((rect[i] * 100).toFixed(2)) + "%";
+  }).join(";");
+  return '<div class="ve-snapshot-frame">' + image +
+    '<span class="ve-wordbox" aria-hidden="true" style="' + style + '"></span></div>';
+}
+
+function veMarkerRect(row) {
+  return row[5] > 0 && row[6] > 0 &&
+    row.slice(3).every(function (n) { return Number.isFinite(n) && n >= 0 && n <= 1; }) &&
+    row[3] + row[5] <= 1.0001 && row[4] + row[6] <= 1.0001;
+}
+
+function veCropMarker(info, release) {
+  if (!Array.isArray(info.mk)) return null;
+  return info.mk.find(function (row) {
+    return Array.isArray(row) && row.length === 7 && row[0] === release &&
+      /^SU-[^#]+#(?:0|[1-9][0-9]*)$/.test(row[1]) &&
+      Number.isInteger(row[2]) && row[2] > 0 && veMarkerRect(row);
+  });
+}
+
+function veDetailCropMarkup(attrs, alt, rect, label) {
+  var image = '<div ' + attrs + 'data-fig-size="big" data-fig-alt="' + alt +
+    '" data-full-target="[data-role=snipshot] .ve-snapshot-full"></div>';
+  return '<div class="ve-snapshot-detail">' + veSnapshotFrame(image, rect) +
+    '<a class="ve-snapshot-full" hidden target="_blank" rel="noopener noreferrer" aria-label="' + label + '"></a></div>';
+}
+
+function veCropBadgeMarkup(shot, attrs, epochIndex, escape, translate) {
+  var linkClass = epochIndex == null ? "" : "ve-snip-shot-link-" + epochIndex;
+  var alt = escape(translate("onto_prov_snip") + " " + shot.target);
+  if (epochIndex === "detail") return veDetailCropMarkup(attrs, alt, shot.rect, escape(translate("open_image")));
+  var snapshot = linkClass ? veSnapshotFrame(veSnippetSnapshot(attrs, alt, linkClass), shot.rect) : "";
+  return '<div class="ve-epoch-shot">' + snapshot +
+    '<a href="' + escape(shot.url) + '" target="_blank" rel="noopener noreferrer" class="ve-shot-badge' + (linkClass ? " " + linkClass : "") + '"' +
+    (!linkClass ? ' ' + attrs : '') + ' title="' + escape(translate("open_page")) + '">' +
+    '<span class="ve-shot-icon" aria-hidden="true">🖼️</span> ' + escape(translate("v_snip")) +
+    '</a></div>';
+}
+
+function veBadgeCrop(seg, marker) {
+  var key = marker ? marker[1] : seg.crop_key;
+  if (typeof key !== "string" || !key) return { gap: "crop_key_fehlt" };
+  var cut = key.lastIndexOf("#");
+  if (cut <= 0) return { gap: "crop_key_einheit_fehlt" };
+  var segment = key.slice(cut + 1);
+  if (!/^(0|[1-9][0-9]*)$/.test(segment)) return { gap: "crop_key_segment_ungueltig" };
+  return { unit: key.slice(0, cut), segment: segment };
+}
+
+function veBadgeDoc(seg, info) {
+  return [seg.doc_id, seg.doc, info.doc_id, info.doc].find(function (doc) {
+    return typeof doc === "string" && doc;
+  });
+}
+
+function veBadgeAttrs(crop, release, doc, page, escape) {
+  return 'data-unit-id="' + escape(crop.unit) + '" data-unit-segment="' + escape(crop.segment) + '" ' +
+    (release ? 'data-unit-release="' + escape(release) + '" ' : '') +
+    (doc ? 'data-unit-doc="' + escape(doc) + '" ' : '') + page;
+}
+
+function veBadgeTarget(api, release, info, crop, root) {
+  var part = api.part(crop.unit);
+  var target = info.id || (part ? part.unitId : crop.unit);
+  var url = api.href(root || "", target, null) +
+    (release ? "&sfrom=" + encodeURIComponent(release) + "&sto=" + encodeURIComponent(release) : "") +
+    (part && target === part.unitId ? "#" + encodeURIComponent(crop.unit) : "");
+  return { target: target, url: url };
+}
+
+function veBadgeRelease(seg) {
+  return (typeof seg.crop_release === "string" && seg.crop_release) ||
+    (seg.releases && seg.releases[seg.releases.length - 1]);
+}
+
+// Nur der vom Export belegte Schlüssel autorisiert einen Abruf.
+function veCropBadgeHtml(api, seg, info, view, epochIndex) {
+  seg = seg || {}; info = info || {};
+  var render = view.render || {};
+  var release = veBadgeRelease(seg);
+  var marker = epochIndex == null ? null : veCropMarker(info, release);
+  var crop = veBadgeCrop(seg, marker);
+  if (crop.gap) return { html: "", gap: crop.gap };
+  var escape = render.esc || api.escape;
+  var translate = render.t || function (key) { return key; };
+  var page = marker ? 'data-unit-page="' + marker[2] + '" ' : veCropBadgePage(seg, info, epochIndex);
+  var attrs = veBadgeAttrs(crop, release, veBadgeDoc(seg, info), page, escape);
+  var shot = veBadgeTarget(api, release, info, crop, view.root);
+  if (marker) shot.rect = marker.slice(3);
+  return { html: veCropBadgeMarkup(shot, attrs, epochIndex, escape, translate), gap: null };
+}
+
+function veSnippetSnapshotRelease(sortReleases, info) {
+  var releases = (info.releases || []).concat((info.rv || []).map(function (row) { return row.r; }));
+  (info.series || []).forEach(function (item) { releases = releases.concat(item.releases || []); });
+  return sortReleases(releases).pop();
+}
+
+function veSnapshotCrop(info, release) {
+  return (info.rv || []).find(function (row) { return row.r === release && row.crop_key; }) ||
+    (info.series || []).find(function (item) {
+      return item.crop_key && (item.releases || []).indexOf(release) >= 0;
+    }) || {};
+}
+
+function veSnippetSnapshotHtml(api, info, selected, root, render) {
+  var release = selected || api.latest(info);
+  var crop = veSnapshotCrop(info, release);
+  var seg = Object.assign({}, crop, { crop_release: release, crop_page: crop.crop_page ?? crop.page ?? crop.p });
+  return api.badge(seg, info, root, render, "detail").html;
+}
+
+function veSnippetFigureId(info) {
+  var ref = Array.isArray(info.fig) ? info.fig[2] : info.id;
+  return /^FIG-/.test(ref) ? ref : "";
+}
+
+function veSnippetSnapshotGap(info, release, view) {
+  var fig = veSnippetFigureId(info);
+  var figure = fig || info.kind === "figure" || info.src === "figure";
+  var trace = (info.rv || []).some(function (row) { return row.r === release && row.m === "trace"; });
+  var key = figure ? "snip_image_figure" : trace ? "snip_image_trace" : "snip_image_missing";
+  var link = fig ? ' <a href="' + view.esc(view.core.figureHref(view.root, fig, null)) + '">' +
+    view.esc(view.t("v_fig")) + '</a>' : "";
+  return '<p class="ve-muted">' + view.esc(view.t(key)) + link + '</p>';
+}
+
+function veSnippetSnapshotUpdater(box, info, view) {
+  return function (selected) {
+    if (!box) return;
+    var release = selected || view.core.snippetSnapshotRelease(info);
+    box.innerHTML = view.core.snippetSnapshotHtml(info, release, view.root, view) ||
+      view.evidence(info, release) || veSnippetSnapshotGap(info, release, view);
+    view.observe(box);
+  };
+}
 
 (function (root, factory) {
   var core = factory();
@@ -327,6 +528,9 @@ function veStoredPair(rec, from, to) {
   core.decodeOntoPostings = veOntoPostings;
   core.releaseShown = veReleaseShown;
   core.releaseStored = veReleaseStored;
+  core.releaseRowSpanParts = function releaseRowSpanParts(relA, relB, tr) {
+    return veReleaseRowSpanParts(relA, relB, tr || function trKey(k) { return k; }, core);
+  };
   if (typeof module === "object" && module.exports) module.exports = core;
   else root.VersionsExplorerCore = core;
 })(typeof self !== "undefined" ? self : this, function () {
@@ -1977,14 +2181,7 @@ function veStoredPair(rec, from, to) {
           : null);
       if (!COMPARABLE[v.m] || v.t == null || rt[v.t] == null) {
         cur = null;
-        var reason = v.m === "page_excerpt" ? "page_excerpt" : "none";
-        if (gap && gap.reason === reason) {
-          gap.releases.push(v.r);
-          if (vShot && !gap.screenshot) gap.screenshot = vShot;
-          return;
-        }
-        gap = { type: "nocapture", reason: reason, releases: [v.r], page: v.p || null, screenshot: vShot };
-        segs.push(gap);
+        gap = veAppendSnippetGap(segs, gap, v, vShot, vCrop);
         return;
       }
       gap = null;
@@ -2592,42 +2789,12 @@ function veStoredPair(rec, from, to) {
     return html;
   }
 
-  // Reiner Badge-Builder: Nur der vom Export belegte crop_key autorisiert einen Crop-Abruf.
-  function cropBadgeHtml(seg, info, root, render) {
-    seg = seg || {}; info = info || {}; render = render || {};
-    var key = typeof seg.crop_key === "string" ? seg.crop_key : "";
-    if (!key) return { html: "", gap: "crop_key_fehlt" };
-    var cut = key.lastIndexOf("#");
-    var unitId = cut > 0 ? key.slice(0, cut) : "";
-    var rawSegment = cut >= 0 ? key.slice(cut + 1) : "";
-    if (!unitId) return { html: "", gap: "crop_key_einheit_fehlt" };
-    if (!/^(0|[1-9][0-9]*)$/.test(rawSegment)) return { html: "", gap: "crop_key_segment_ungueltig" };
-    var escape = render.esc || escHtml;
-    var translate = render.t || function (keyName) { return keyName; };
-    var release = (typeof seg.crop_release === "string" && seg.crop_release) ||
-      (seg.releases && seg.releases[seg.releases.length - 1]);
-    var docId = (typeof seg.doc_id === "string" && seg.doc_id) ||
-      (typeof seg.doc === "string" && seg.doc) ||
-      (typeof info.doc_id === "string" && info.doc_id) ||
-      (typeof info.doc === "string" && info.doc) || "";
-    var rawPage = seg.crop_page != null ? seg.crop_page : (seg.page != null ? seg.page : (info.page != null ? info.page : null));
-    var pageAttr = (typeof rawPage === "number" && Number.isInteger(rawPage) && rawPage > 0)
-      ? 'data-unit-page="' + rawPage + '" ' : '';
-    var partRef = splitPartId(unitId);
-    var shotTarget = info.id || (partRef ? partRef.unitId : unitId);
-    var shotUrl = figureHref(root || "", shotTarget, null) +
-      (release ? "&sfrom=" + encodeURIComponent(release) + "&sto=" + encodeURIComponent(release) : "") +
-      (partRef && shotTarget === partRef.unitId ? "#" + encodeURIComponent(unitId) : "");
-    return { html: '<div class="ve-epoch-shot">' +
-      '<a href="' + escape(shotUrl) + '" target="_blank" rel="noopener noreferrer" class="ve-shot-badge" ' +
-      'data-unit-id="' + escape(unitId) + '" data-unit-segment="' + escape(rawSegment) + '" ' +
-      (release ? 'data-unit-release="' + escape(release) + '" ' : '') +
-      (docId ? 'data-unit-doc="' + escape(docId) + '" ' : '') +
-      pageAttr +
-      'title="' + escape(translate("open_page")) + '">' +
-      '<span class="ve-shot-icon" aria-hidden="true">🖼️</span> ' + escape(translate("v_snip")) +
-      '</a></div>', gap: null };
+  var cropBadgeApi = { href: figureHref, part: splitPartId, escape: escHtml };
+  function cropBadgeHtml(seg, info, root, render, epochIndex) {
+    return veCropBadgeHtml(cropBadgeApi, seg, info, { root: root, render: render }, epochIndex);
   }
+  var snippetSnapshotRelease = veSnippetSnapshotRelease.bind(null, sortReleases);
+  var snippetSnapshotHtml = veSnippetSnapshotHtml.bind(null, { badge: cropBadgeHtml, latest: snippetSnapshotRelease });
   // Inline: Code, fett, kursiv. Alles wird zuerst maskiert; Links zeigen nur ihren Text (keine Adresse aus
   // der KI-Ausgabe, z. B. lokale file:-Pfade). Rohes HTML erscheint als Text.
   function mdInline(raw) {
@@ -2860,8 +3027,14 @@ function veStoredPair(rec, from, to) {
                aligned_blocks: blocks, diff_lines: lines };
     }
 
-    function snippetSegments(info, segs) {
-      return segs.map(function (seg) {
+    function uncapturedSnippetEpoch(seg, span, details, shotBadge, snapshots) {
+      return { span: span, cls: "ve-epoch-absent ve-epoch-unchecked", status: { text: t("snip_nf_status"), cls: "ve-status-unchecked" },
+               body: "<div>" + esc(t(seg.reason === "page_excerpt" ? "snip_nf_page" : "snip_nf_none")) + "</div>" +
+                 details + (snapshots ? shotBadge : "") };
+    }
+
+    function snippetSegments(info, segs, snapshots) {
+      return segs.map(function (seg, index) {
         var pills = relPillsHtml(seg.releases), span = spanText(seg.releases);
         var page = seg.page ? "<div>" + esc(t("page_n", { p: seg.page })) + "</div>" : "";
         if (seg.type === "dropped") {
@@ -2872,12 +3045,9 @@ function veStoredPair(rec, from, to) {
           return { span: span, cls: "ve-epoch-absent ve-epoch-presence", status: { text: t("snip_presence"), cls: "ve-status-presence" },
                    body: "<div>" + esc(t("ep_presence_text")) + "</div>" + pills };
         }
-        if (seg.type === "nocapture") {
-          return { span: span, cls: "ve-epoch-absent ve-epoch-unchecked", status: { text: t("snip_nf_status"), cls: "ve-status-unchecked" },
-                   body: "<div>" + esc(t(seg.reason === "page_excerpt" ? "snip_nf_page" : "snip_nf_none")) + "</div>" + page + pills };
-        }
+        var shotBadge = cropBadgeHtml(seg, info, ROOT, { esc: esc, t: t }, snapshots ? index : null).html;
+        if (seg.type === "nocapture") return uncapturedSnippetEpoch(seg, span, page + pills, shotBadge, snapshots);
         var st = epochStatus(seg, seg.releases[0]);
-        var shotBadge = cropBadgeHtml(seg, info, ROOT, { esc: esc, t: t }).html;
         if (seg.type === "other") {
           return { span: span, cls: "ve-epoch-absent", status: st, body: "<div>" + esc(t("snip_other")) + "</div>" + page + pills + shotBadge };
         }
@@ -2969,7 +3139,7 @@ function veStoredPair(rec, from, to) {
     // Snippet-Zeitachse (snippetTimeline) mit Vergleich der Wortlaute je Release
     function mountSnippet(box, info, m) {
       m = m || {};
-      var gsegs = snippetSegments(info, snippetTimeline(info));
+      var gsegs = snippetSegments(info, snippetTimeline(info), !!m.observeImages);
       if (!gsegs.length) { box.innerHTML = '<p class="ve-muted">' + esc(t("snip_notext")) + "</p>"; return null; }
       var contents = gsegs.filter(function (g) { return g.key != null && g.pick !== "right"; });
       var drop = gsegs.filter(function (g) { return g.pick === "right"; })[0] || null;
@@ -3009,7 +3179,8 @@ function veStoredPair(rec, from, to) {
             raw: { left: raw(a), right: raw(b) }
           };
         },
-        onChange: m.onChange
+        onChange: m.onChange,
+        onRender: m.observeImages && function () { m.observeImages(box); }
       }, { labels: revLabels(), mode: m.mode || "side", onMode: m.onMode });
     }
     return { revLabels: revLabels, spanText: spanText, relPillsHtml: relPillsHtml, epochStatus: epochStatus,
@@ -3482,6 +3653,7 @@ function veStoredPair(rec, from, to) {
     canonicalDocName: canonicalDocName,
     SPEC_TEXT_SOURCE_LANG: SPEC_TEXT_SOURCE_LANG,
     frozenI18nLocation: frozenI18nLocation, frozenI18nText: frozenI18nText, cropBadgeHtml: cropBadgeHtml,
+    snippetSnapshotHtml: snippetSnapshotHtml, snippetSnapshotRelease: snippetSnapshotRelease,
     splitPartId: splitPartId, partTableElementHtml: partTableElementHtml, partTablesHtml: partTablesHtml,
     statementRegionRect: statementRegionRect, statementHref: statementHref,
     seriesHasEntries: seriesHasEntries, emptySeriesGap: emptySeriesGap,
@@ -3905,84 +4077,26 @@ function veStoredPair(rec, from, to) {
     var parts = t("kbd_hint").split(" · ").concat(tab === "q" ? t("qa_kbd").split(" · ") : []);
     return parts.map(function (p) { return '<span class="ve-kbd-seg">' + esc(p) + "</span>"; }).join(" · ");
   }
-  function build() {
+  var panelsBuilt = false;
+  var stMode = false;
+  var stSlot = null;
+  function tabDefs() {
+    return [["doc", t("tab_doc")], ["el", t("tab_el")], ["fig", t("tab_fig")], ["snip", t("tab_snip")], ["q", t("tab_q")],
+            ["onto", t("tab_onto")], ["cs", t("tab_cs")]];
+  }
+  // Reiterleiste und Aussagen-Slot zuerst; bei tab=st werden die Explorer-Panels erst beim Reiterwechsel gebaut.
+  function buildTabs() {
     ensureExplorerCss();
-    var tabs = [["doc", t("tab_doc")], ["el", t("tab_el")], ["fig", t("tab_fig")], ["snip", t("tab_snip")], ["q", t("tab_q")],
-                ["onto", t("tab_onto")], ["cs", t("tab_cs")]];
+    var tabs = tabDefs();
     var html = '<div class="ve-tabs" role="tablist" aria-label="' + esc(t("tabs_label")) + '">';
     tabs.forEach(function (x) {
       html += '<button type="button" role="tab" class="ve-tab" id="ve-tab-' + x[0] + '" data-tab="' + x[0] +
         '" aria-controls="ve-panel-' + x[0] + '"><span>' + esc(x[1]) + '</span> <span class="ve-tab-count" data-count="' +
-        x[0] + '"></span></button>';
+        x[0] + '" hidden></span></button>';
     });
-    html += "</div>";
-    tabs.forEach(function (x) {
-      var tab = x[0];
-      if (tab === "doc") { html += docPanelShell(); return; }
-      if (isExtraTab(tab)) {
-        html += '<section class="ve-panel ve-xpanel" id="ve-panel-' + tab + '" role="tabpanel" aria-labelledby="ve-tab-' + tab +
-          '" hidden><div class="ve-placeholder">' + esc(t("onto_loading")) + "</div></section>";
-        return;
-      }
-      html += '<section class="ve-panel" id="ve-panel-' + tab + '" role="tabpanel" aria-labelledby="ve-tab-' + tab + '" hidden>' +
-        '<div class="ve-toolbar">' +
-        '<button type="button" class="ve-btn ve-filter-toggle" data-role="ftoggle" aria-expanded="false" aria-controls="ve-facets-' +
-        tab + '">' + esc(t("filters_search")) + ' <span class="ve-badge" data-role="fbadge"></span></button>' +
-        '<button type="button" class="ve-btn ve-reset" data-role="reset">' + esc(t("reset")) + "</button>" +
-        '<button type="button" class="ve-btn ve-collapse" data-role="collapse" aria-pressed="false" aria-controls="ve-panel-' + tab + '">' +
-        esc(t("cat_hide")) + "</button>" +
-        "</div>" +
-        '<div class="ve-notice" data-role="notice" hidden></div>' +
-        '<div class="ve-md" data-role="md">' +
-        '<aside class="ve-facets" id="ve-facets-' + tab + '" data-role="facets" aria-label="' + esc(t("filters")) + '">' +
-        '<div class="ve-facets-head"><strong>' + esc(t("filters_search")) + '</strong><button type="button" class="ve-btn ve-facets-close" data-role="fclose">' +
-        esc(t("close")) + '</button></div>' +
-        '<div class="ve-search"><span class="ve-search-icon" aria-hidden="true">⌕</span>' +
-        '<input type="search" class="ve-input" autocomplete="off" spellcheck="false" data-role="q" aria-label="' +
-        esc(t("ph_" + tab)) + '" placeholder="' + esc(t("ph_" + tab)) + '"></div>' +
-        '<div class="ve-facets-body" data-role="fbody"></div></aside>' +
-        '<div class="ve-chiprow" data-role="chiprow">' +
-        '<div class="ve-chips" data-role="chips"></div>' +
-        '<span class="ve-busy" data-role="busy" role="status" hidden><span class="ve-busy-spin" aria-hidden="true"></span><span data-role="busytext"></span></span>' +
-        '<section class="ve-ocard" data-role="ocard">' +
-        '<button type="button" class="ve-ohead" data-role="otoggle" aria-expanded="false" aria-controls="ve-order-' + tab + '" aria-haspopup="dialog" title="' +
-        esc(t("order_hint")) + '"><span class="ve-ocaret" aria-hidden="true">▸</span><span class="ve-otitle">' + esc(t("order")) +
-        '</span><span class="ve-badge" data-role="obadge"></span></button>' +
-        '<div class="ve-obody" id="ve-order-' + tab + '" data-role="opanel" role="dialog" aria-modal="false" aria-label="' + esc(t("order")) + '" hidden></div>' +
-        '</section>' +
-        '</div>' +
-        '<div class="ve-listpane" data-role="listpane"><div class="ve-listhead"><span data-role="count">' +
-        esc(t("loading")) + '</span><span class="ve-kbd-hint">' + kbdHintHtml(tab) + '</span></div>' +
-        '<div class="ve-vlist" role="listbox" tabindex="0" data-role="list" aria-label="' + esc(t("list_" + tab)) +
-        '"><div class="ve-vspace" data-role="space"></div></div></div>' +
-        '<section class="ve-viewer" data-role="viewer" tabindex="-1" aria-label="' + esc(t("viewer_" + tab)) + '">' +
-        '<div class="ve-viewer-top"><button type="button" class="ve-btn ve-back" data-role="back">' + esc(t("back")) +
-        '</button></div><div class="ve-mismatch" data-role="mismatch" role="status" hidden><strong>' + esc(t("mismatch")) +
-        "</strong> <span>" + esc(t("mismatch_text")) + '</span><span class="ve-mismatch-acts">' +
-        '<button type="button" class="ve-btn" data-role="mmreset">' + esc(t("reset")) + "</button>" +
-        '<button type="button" class="ve-btn" data-role="mmclose">' + esc(t("close_viewer")) + "</button></span></div>" +
-        '<div class="ve-viewer-body" data-role="vbody"><div class="ve-placeholder">' +
-        esc(t("pick_" + tab)) + "</div></div></section>" +
-        "</div></section>";
-    });
+    html += '</div><div class="ve-statement-slot" data-role="st-slot" hidden></div>';
     app.innerHTML = html;
-    tabs.forEach(function (x) {
-      var tab = x[0];
-      if (tab === "doc") { mountDocPanel(); return; }
-      if (isExtraTab(tab)) { xui[tab] = { panel: document.getElementById("ve-panel-" + tab) }; return; }
-      var panel = document.getElementById("ve-panel-" + tab);
-      var r = { panel: panel };
-      panel.querySelectorAll("[data-role]").forEach(function (el) { r[el.getAttribute("data-role")] = el; });
-      r.vlist = new VList(tab, r.list, r.space, ROW_H[tab]);
-      r.list.setAttribute("aria-busy", "false");
-      ui[tab] = r;
-      // Rad am Listen- oder Filterrand bleibt im Bereich und zieht nicht die Seite mit.
-      r.list.style.overscrollBehavior = "contain";
-      r.facets.style.overscrollBehavior = "contain";
-      r.viewer.style.overscrollBehavior = "contain";
-      r.viewer.style.overflowAnchor = "none";
-      wirePanel(tab, r);
-    });
+    stSlot = app.querySelector('[data-role="st-slot"]');
     app.querySelectorAll(".ve-tab").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab"), true); });
       b.addEventListener("keydown", function (e) {
@@ -3996,8 +4110,124 @@ function veStoredPair(rec, from, to) {
       });
     });
   }
+  function listPanelShell(tab) {
+    return '<section class="ve-panel" id="ve-panel-' + tab + '" role="tabpanel" aria-labelledby="ve-tab-' + tab + '" hidden>' +
+      '<div class="ve-toolbar">' +
+      '<button type="button" class="ve-btn ve-filter-toggle" data-role="ftoggle" aria-expanded="false" aria-controls="ve-facets-' +
+      tab + '">' + esc(t("filters_search")) + ' <span class="ve-badge" data-role="fbadge"></span></button>' +
+      '<button type="button" class="ve-btn ve-reset" data-role="reset">' + esc(t("reset")) + "</button>" +
+      '<button type="button" class="ve-btn ve-collapse" data-role="collapse" aria-pressed="false" aria-controls="ve-panel-' + tab + '">' +
+      esc(t("cat_hide")) + "</button>" +
+      "</div>" +
+      '<div class="ve-notice" data-role="notice" hidden></div>' +
+      '<div class="ve-md" data-role="md">' +
+      '<aside class="ve-facets" id="ve-facets-' + tab + '" data-role="facets" aria-label="' + esc(t("filters")) + '">' +
+      '<div class="ve-facets-head"><strong>' + esc(t("filters_search")) + '</strong><button type="button" class="ve-btn ve-facets-close" data-role="fclose">' +
+      esc(t("close")) + '</button></div>' +
+      '<div class="ve-search"><span class="ve-search-icon" aria-hidden="true">⌕</span>' +
+      '<input type="search" class="ve-input" autocomplete="off" spellcheck="false" data-role="q" aria-label="' +
+      esc(t("ph_" + tab)) + '" placeholder="' + esc(t("ph_" + tab)) + '"></div>' +
+      '<div class="ve-facets-body" data-role="fbody"></div></aside>' +
+      '<div class="ve-chiprow" data-role="chiprow">' +
+      '<div class="ve-chips" data-role="chips"></div>' +
+      '<span class="ve-busy" data-role="busy" role="status" hidden><span class="ve-busy-spin" aria-hidden="true"></span><span data-role="busytext"></span></span>' +
+      '<section class="ve-ocard" data-role="ocard">' +
+      '<button type="button" class="ve-ohead" data-role="otoggle" aria-expanded="false" aria-controls="ve-order-' + tab + '" aria-haspopup="dialog" title="' +
+      esc(t("order_hint")) + '"><span class="ve-ocaret" aria-hidden="true">▸</span><span class="ve-otitle">' + esc(t("order")) +
+      '</span><span class="ve-badge" data-role="obadge"></span></button>' +
+      '<div class="ve-obody" id="ve-order-' + tab + '" data-role="opanel" role="dialog" aria-modal="false" aria-label="' + esc(t("order")) + '" hidden></div>' +
+      '</section>' +
+      '</div>' +
+      '<div class="ve-listpane" data-role="listpane"><div class="ve-listhead"><span data-role="count">' +
+      esc(t("loading")) + '</span><span class="ve-kbd-hint">' + kbdHintHtml(tab) + '</span></div>' +
+      '<div class="ve-vlist" role="listbox" tabindex="0" data-role="list" aria-label="' + esc(t("list_" + tab)) +
+      '"><div class="ve-vspace" data-role="space"></div></div></div>' +
+      '<section class="ve-viewer" data-role="viewer" tabindex="-1" aria-label="' + esc(t("viewer_" + tab)) + '">' +
+      '<div class="ve-viewer-top"><button type="button" class="ve-btn ve-back" data-role="back">' + esc(t("back")) +
+      '</button></div><div class="ve-mismatch" data-role="mismatch" role="status" hidden><strong>' + esc(t("mismatch")) +
+      "</strong> <span>" + esc(t("mismatch_text")) + '</span><span class="ve-mismatch-acts">' +
+      '<button type="button" class="ve-btn" data-role="mmreset">' + esc(t("reset")) + "</button>" +
+      '<button type="button" class="ve-btn" data-role="mmclose">' + esc(t("close_viewer")) + "</button></span></div>" +
+      '<div class="ve-viewer-body" data-role="vbody"><div class="ve-placeholder">' +
+      esc(t("pick_" + tab)) + "</div></div></section>" +
+      "</div></section>";
+  }
+  function tabPanelShell(tab) {
+    if (tab === "doc") return docPanelShell();
+    if (isExtraTab(tab)) {
+      return '<section class="ve-panel ve-xpanel" id="ve-panel-' + tab + '" role="tabpanel" aria-labelledby="ve-tab-' + tab +
+        '" hidden><div class="ve-placeholder">' + esc(t("onto_loading")) + "</div></section>";
+    }
+    return listPanelShell(tab);
+  }
+  function mountTabPanel(tab) {
+    if (tab === "doc") { mountDocPanel(); return; }
+    if (isExtraTab(tab)) { xui[tab] = { panel: document.getElementById("ve-panel-" + tab) }; return; }
+    var panel = document.getElementById("ve-panel-" + tab);
+    var r = { panel: panel };
+    panel.querySelectorAll("[data-role]").forEach(function (el) { r[el.getAttribute("data-role")] = el; });
+    r.vlist = newList(tab, r.list, r.space);
+    r.list.setAttribute("aria-busy", "false");
+    ui[tab] = r;
+    // Rad am Listen- oder Filterrand bleibt im Bereich und zieht nicht die Seite mit.
+    r.list.style.overscrollBehavior = "contain";
+    r.facets.style.overscrollBehavior = "contain";
+    r.viewer.style.overscrollBehavior = "contain";
+    r.viewer.style.overflowAnchor = "none";
+    wirePanel(tab, r);
+  }
+  // D5: Gespeicherte Gruppierung/Sortierung auch beim verzögerten Aufbau aus tab=st anwenden,
+  // dabei aber die tab=st-Adresse im Verlauf nicht vor dem Reiterwechsel überschreiben.
+  function restorePanelsState() {
+    var restored = restoreOrder();
+    if (!stMode && restored) {
+      try { window.history.replaceState(window.history.state, "", window.location.pathname + C.serializeState(state) + window.location.hash); }
+      catch (e) { /* ignore */ }
+    }
+    if (!stMode) canonicalOrderUrl();
+    TABS.forEach(function (tab) {
+      renderOrderPanel(tab);
+      if (C.catalogCollapsedOnLoad(tab, state)) setCollapsed(tab, true);
+      ui[tab].q.value = state[tab].q || "";
+    });
+  }
+  function ensurePanels() {
+    if (panelsBuilt) return;
+    panelsBuilt = true;
+    var tabs = tabDefs();
+    app.insertAdjacentHTML("beforeend", tabs.map(function (x) { return tabPanelShell(x[0]); }).join(""));
+    tabs.forEach(function (x) { mountTabPanel(x[0]); });
+    restorePanelsState();
+  }
+  function enterStMode() {
+    stMode = true;
+    app.setAttribute("data-st-mode", "1");
+    app.style.minHeight = "65vh";
+    if (stSlot) stSlot.hidden = false;
+    app.querySelectorAll(".ve-tab").forEach(function (b, idx) {
+      b.setAttribute("aria-selected", "false");
+      b.tabIndex = idx === 0 ? 0 : -1;
+      b.classList.remove("is-active");
+    });
+    TABS.forEach(function (x) { if (ui[x]) ui[x].panel.hidden = true; });
+    if (ui.doc && ui.doc.panel) ui.doc.panel.hidden = true;
+    XTABS.forEach(function (x) { if (xui[x]) xui[x].panel.hidden = true; });
+  }
+  function leaveStMode() {
+    if (!stMode) return false;
+    stMode = false;
+    app.removeAttribute("data-st-mode");
+    app.style.minHeight = "";
+    if (stSlot) stSlot.hidden = true;
+    state.stmt = null;
+    updateTabCounts();
+    return true;
+  }
 
   // ------------------------------------------------------------------ Virtuelle Liste
+  // Zeilenhöhe: rowH für alle Zeilen; ein Reiter mit sizer (Elementliste: elRowSizer) gibt Zeilen, deren Inhalt mehr
+  // Platz braucht, eine größere Höhe. Dann hält off die Oberkante jeder Zeile (off[k], off[total] = Gesamthöhe), sonst
+  // ist off null und alles rechnet wie bisher mit k * rowH. Gruppenköpfe und Platzhalter haben immer rowH.
   function VList(tab, el, space, rowH) {
     this.tab = tab; this.el = el; this.space = space; this.rowH = rowH;
     this.items = []; this.active = -1; this.openKey = null; this.raf = 0; this.version = 0; this.lastKey = "";
@@ -4034,8 +4264,8 @@ function veStoredPair(rec, from, to) {
       }
       if (e.key === "ArrowDown") k = Math.min(n - 1, k + 1);
       else if (e.key === "ArrowUp") k = Math.max(0, k - 1);
-      else if (e.key === "PageDown") k = Math.min(n - 1, k + page);
-      else if (e.key === "PageUp") k = Math.max(0, k - page);
+      else if (e.key === "PageDown") k = Math.min(n - 1, self.pageMove(k, 1, page));
+      else if (e.key === "PageUp") k = Math.max(0, self.pageMove(k, -1, page));
       else if (e.key === "Home") k = 0;
       else if (e.key === "End") k = n - 1;
       else if (e.key === "Enter") {
@@ -4058,9 +4288,10 @@ function veStoredPair(rec, from, to) {
   // total: Höhe der Liste in Zeilen, wenn erst ein Teil geladen ist (Kopf); danach Platzhalter
   VList.prototype.setItems = function (items, keyOf, total) {
     this.items = items; this.keyOf = keyOf;
+    this.drawnSlots = null;
     this.total = Math.max(items.length, total || 0);
     this.version = (this.version || 0) + 1;
-    this.space.style.height = (this.total * this.rowH) + "px";
+    this.layout(false);
     if (this.active >= items.length) this.active = items.length - 1;
     if (this.openKey != null) {
       var k = this.indexOfKey(this.openKey);
@@ -4069,25 +4300,141 @@ function veStoredPair(rec, from, to) {
     if (!items.length) this.active = -1;
     this.render();
   };
+  // Oberkanten der Zeilen neu rechnen (sizer); ohne sizer oder bei lauter rowH-Zeilen bleibt off null.
+  // sizer gibt undefined zurück, wenn er gerade nicht messen kann (Liste verborgen): dann bleibt off, solange es zur
+  // Zeilenzahl passt, und layoutPending holt die Rechnung nach, sobald die Liste wieder eine Breite hat.
+  // Gleich lange Liste mit sizer (Kopf wächst blockweise, neu gerechnete Höhen) oder keep: Lage halten
+  // (viewState/keepView), auch wenn bisher alle Zeilen rowH hoch waren (off null): Ende springt an das Listenende mit
+  // lauter rowH-Zeilen, der nachgeladene Block rechnet höhere Zeilen, und die Liste bleibt am Ende. Listen ohne sizer
+  // (gleich hohe Zeilen) rechnen wie bisher.
+  VList.prototype.layout = function vlistLayout(keep) {
+    var total = Math.max(this.items.length, this.total || 0), same = !!this.sizer && total === this.laidTotal;
+    var view = keep || same ? this.viewState() : null;
+    var heights = this.sizer ? this.sizer(this) : null;
+    this.layoutPending = heights === undefined;
+    this.setOffsets(heights === undefined && same ? this.off : rowOffsets(heights, total, this.rowH), total, view);
+  };
+  VList.prototype.setOffsets = function vlistSetOffsets(off, total, view, anchorOnly) {
+    this.off = off;
+    this.laidTotal = total;
+    this.space.style.height = (off ? off[total] : total * this.rowH) + "px";
+    if (view) this.keepView(view, anchorOnly);
+  };
+  // Beim Nachführen bleiben die gezeichneten Knoten (auch ein fokussierter Link) erhalten.
+  VList.prototype.updateSizedRows = function vlistUpdateSizedRows(heights) {
+    var total = heights.length, view = this.viewState();
+    this.setOffsets(rowOffsets(heights, total, this.rowH), total, view, true);
+    var rows = this.space.children, slots = this.drawnSlots;
+    for (var j = 0; slots && j < slots.length && j < rows.length; j++) {
+      rows[j].style.top = this.topOf(slots[j]) + "px";
+      rows[j].style.height = this.hOf(slots[j]) + "px";
+    }
+    this.updateSticky();
+  };
+  // Oberkanten aus Höhen (0 = rowH); null ohne Höhen oder wenn alle Zeilen rowH hoch sind
+  function rowOffsets(heights, total, rowH) {
+    if (!heights) return null;
+    return rowOffsetsOf(heights, total, rowH);
+  }
+  function rowOffsetsOf(heights, total, rowH) {
+    var off = new Int32Array(total + 1), y = 0, mixed = false;
+    for (var k = 0; k < total; k++) {
+      off[k] = y;
+      var hk = heights[k] || rowH;
+      if (hk !== rowH) mixed = true;
+      y += hk;
+    }
+    off[total] = y;
+    return mixed ? off : null;
+  }
+  // Lage vor einer neuen Rechnung: oberste Zeile und Abstand, Listenende, ganz sichtbare aktive Zeile
+  VList.prototype.viewState = function vlistViewState() {
+    var el = this.el, sTop = el.scrollTop, k = this.indexAt(sTop), act = this.active, actTop = act >= 0 ? this.topOf(act) : 0;
+    return { sTop: sTop, k: k, d: sTop - this.topOf(k), atEnd: sTop > 0 && sTop + el.clientHeight >= el.scrollHeight - 1,
+             act: act, actSeen: act >= 0 && actTop >= sTop - 0.5 && actTop + this.hOf(act) <= sTop + el.clientHeight + 0.5 };
+  };
+  // Danach: am Listenende bleibt die Liste am Ende, sonst bleibt die oberste Zeile an ihrem Platz; eine ganz sichtbare
+  // aktive Zeile bleibt ganz sichtbar
+  VList.prototype.keepView = function vlistKeepView(v, anchorOnly) {
+    var el = this.el;
+    var y = !anchorOnly && v.atEnd ? el.scrollHeight - el.clientHeight : this.topOf(v.k) + Math.min(v.d, this.hOf(v.k) - 1);
+    if (v.sTop > 0 && Math.abs(y - v.sTop) >= 1) el.scrollTop = y;
+    if (!anchorOnly && v.actSeen && v.act === this.active) this.ensureVisible(v.act);
+  };
+  // Höhen neu rechnen und die Lage halten (neue Breite, Schrift, nachgeladene Namen)
+  // Hat die Lage der obersten Zeile die Rollposition verschoben (neue Höhen über dem sichtbaren Teil), zeichnet die
+  // Liste noch im selben Bild neu, damit kein Bild mit den Zeilen an der alten Stelle erscheint.
+  VList.prototype.relayout = function vlistRelayout() {
+    var before = this.el.scrollTop;
+    this.layout(true);
+    this.lastKey = null;
+    if (this.el.scrollTop !== before && !this.relayouting) {
+      this.relayouting = true;
+      try { this.render(); } finally { this.relayouting = false; }
+    } else this.schedule();
+  };
+  VList.prototype.topOf = function vlistTopOf(k) {
+    if (!this.off) return k * this.rowH;
+    var last = this.off.length - 1;
+    return k <= last ? this.off[k] : this.off[last] + (k - last) * this.rowH;
+  };
+  VList.prototype.hOf = function vlistHOf(k) {
+    return this.off && k + 1 < this.off.length ? this.off[k + 1] - this.off[k] : this.rowH;
+  };
+  // Listenplatz der Zeile an der Höhe y (y < 0: 0)
+  VList.prototype.indexAt = function vlistIndexAt(y) {
+    if (!this.off) return Math.max(0, Math.floor(y / this.rowH));
+    var off = this.off, lo = 0, hi = off.length - 2;
+    if (hi < 0) return 0;
+    if (y >= off[hi + 1]) return hi + 1 + Math.floor((y - off[hi + 1]) / this.rowH);
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (off[mid] <= y) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  };
+  // Bild ab/auf von Listenplatz k: gleich hohe Zeilen um page Zeilen, sonst um eine Listenhöhe
+  VList.prototype.pageMove = function vlistPageMove(k, dir, page) {
+    if (!this.off) return k + dir * page;
+    var y = this.topOf(Math.max(0, k)) + dir * (this.el.clientHeight - this.rowH);
+    return dir > 0 ? Math.max(k + 1, this.indexAt(y)) : Math.min(k - 1, this.indexAt(y) + 1);
+  };
+  // Erster und letzter gezeichneter Listenplatz (8 Zeilen Vorrat über und unter dem sichtbaren Teil)
+  VList.prototype.drawRange = function vlistDrawRange(total) {
+    var el = this.el, h = this.rowH, ch = el.clientHeight || 600;
+    if (!this.off) return [Math.max(0, Math.floor(el.scrollTop / h) - 8), Math.min(total, Math.ceil((el.scrollTop + ch) / h) + 8)];
+    return [Math.max(0, this.indexAt(el.scrollTop) - 8), Math.min(total, this.indexAt(el.scrollTop + ch) + 9)];
+  };
+  // Nach dem Zeichnen: gezeichnete Zeile breiter als gerechnet (Schrift, Rundung) → neu rechnen
+  VList.prototype.drawn = function vlistDrawn(key) {
+    this.lastKey = key;
+    if (this.check && this.check(this)) this.relayout();
+  };
+  // Nachgeladene Zeilen (Namen): mit sizer neu rechnen (eine Zeile kann höher werden), sonst neu zeichnen
+  VList.prototype.loaded = function vlistLoaded(key) {
+    if (this.sizeState) this.sizeState.cursor = 0;
+    if (this.sizer) this.relayout();
+    else if (this.lastKey === key) { this.lastKey = null; this.schedule(); }
+  };
   VList.prototype.indexOfKey = function (key) {
     for (var k = 0; k < this.items.length; k++) if (this.keyOf(this.items[k]) === key) return k;
     return -1;
   };
   VList.prototype.ensureVisible = function (k) {
-    var top = k * this.rowH, el = this.el;
+    var top = this.topOf(k), hk = this.hOf(k), el = this.el;
     var stickyOffset = (this.depth || 0) * this.rowH;
     if (top < el.scrollTop + stickyOffset) el.scrollTop = Math.max(0, top - stickyOffset);
-    else if (top + this.rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + this.rowH - el.clientHeight;
+    else if (top + hk > el.scrollTop + el.clientHeight) el.scrollTop = top + hk - el.clientHeight;
   };
   VList.prototype.setActive = function (k, scroll) {
     this.active = k;
     if (scroll) this.ensureVisible(k);
-    this.render();
+    this.render(scroll);
   };
   VList.prototype.findActiveHeaders = function () {
     if (!this.depth || !this.items.length) return [];
     var el = this.el, h = this.rowH, n = this.items.length;
-    var topRow = Math.min(n - 1, Math.max(0, Math.floor(el.scrollTop / h)));
+    var topRow = Math.min(n - 1, this.indexAt(el.scrollTop));
     var active = [];
     for (var l = 0; l < this.depth; l++) active[l] = -1;
     // Ancestor chain of the row at the scroll position. After a header of
@@ -4115,7 +4462,7 @@ function veStoredPair(rec, from, to) {
       var nested = true;
       for (var p = 0; p < g2.level; p++) if (active[p] < 0) nested = false;
       if (!nested) break;
-      if (j2 * h > sTop + g2.level * h) break;
+      if (this.topOf(j2) > sTop + g2.level * h) break;
       active[g2.level] = j2;
     }
     return active;
@@ -4135,7 +4482,7 @@ function veStoredPair(rec, from, to) {
       maxTop[l] = null;
       if (k < 0) continue;
       activeMap[k] = l;
-      natural[l] = k * h;
+      natural[l] = this.topOf(k);
       var nextK = n;
       for (var m = k + 1; m < n; m++) {
         if (this.items[m] < 0) {
@@ -4146,7 +4493,7 @@ function veStoredPair(rec, from, to) {
       // Stop this header at the next header that closes its level. Deeper
       // levels reserve their own row; reserving the whole remaining stack
       // here pulls a child up through its parent.
-      maxTop[l] = nextK * h - h;
+      maxTop[l] = this.topOf(nextK) - h;
       var slot = sTop + l * h;
       top[l] = Math.max(natural[l], Math.min(slot, maxTop[l]));
     }
@@ -4188,14 +4535,35 @@ function veStoredPair(rec, from, to) {
       if (activeMap[sk] == null) {
         allSticky[i].classList.remove("is-sticky");
         allSticky[i].style.zIndex = "";
-        allSticky[i].style.top = (sk * h) + "px";
+        allSticky[i].style.top = this.topOf(sk) + "px";
       }
     }
   };
-  VList.prototype.render = function () {
+  // Zeichenbereich der Liste; in der Elementliste vorher vermessen (Zeilen darüber verschieben die Lage nicht)
+  VList.prototype.sizedRange = function vlistSizedRange(total, keepActive) {
+    var range = this.drawRange(total), S = this.sizeState;
+    while (S && !this.layoutPending && S.heights && elSizeRange(S, range[0], range[1])) {
+      this.updateSizedRows(S.heights);
+      if (keepActive) this.ensureVisible(this.active);
+      range = this.drawRange(total);
+    }
+    return range;
+  };
+  // Listenplätze der gezeichneten Knoten in ihrer Reihenfolge (nur Listen mit Höhenrechnung)
+  VList.prototype.slotList = function vlistSlotList(extraK, start, end) {
+    if (!this.sizeState) return null;
+    var slots = extraK.slice();
+    for (var k = start; k < end; k++) if (extraK.indexOf(k) < 0) slots.push(k);
+    return slots;
+  };
+  // Die geöffnete Zeile sichtbar machen und im selben Zug zeichnen (auch in noch unvermessenem Bereich)
+  VList.prototype.showActive = function vlistShowActive() {
+    this.ensureVisible(this.active);
+    this.render(true);
+  };
+  VList.prototype.render = function (keepActive) {
     var el = this.el, n = this.items.length, h = this.rowH, total = Math.max(n, this.total || 0);
-    var start = Math.max(0, Math.floor(el.scrollTop / h) - 8);
-    var end = Math.min(total, Math.ceil((el.scrollTop + (el.clientHeight || 600)) / h) + 8);
+    var range = this.sizedRange(total, keepActive), start = range[0], end = range[1];
     if (start < end && heads[this.tab] && !data[this.tab] &&
         (this.items[start] == null || this.items[end - 1] == null)) growList(this.tab, start, end);
     var active = this.findActiveHeaders();
@@ -4208,14 +4576,13 @@ function veStoredPair(rec, from, to) {
     var key = start + ":" + end + ":" + this.version + ":" + this.openKey + ":" + extraK.join(",");
     var self = this;
     if (key !== this.lastKey) {
-      var out = [];
-      var visible = [];
+      var out = [], visible = [];
       var renderRow = function (k) {
         var D = data[self.tab], row = self.items[k];
         var missing = row >= 0 && D && D.listColumns && !D.listColumns.has(row);
         if (missing) visible.push(D.listColumns.visible(row));
         if (k >= n || row == null || missing) {
-          out.push('<div class="ve-row ve-row-ph" aria-hidden="true" style="top:' + (k * h) + "px;height:" + h + 'px"></div>');
+          out.push('<div class="ve-row ve-row-ph" aria-hidden="true" style="top:' + self.topOf(k) + "px;height:" + self.hOf(k) + 'px"></div>');
           return;
         }
         var it = self.items[k];
@@ -4225,15 +4592,15 @@ function veStoredPair(rec, from, to) {
           var lvl = g ? (g.level + 1) : 1;
           out.push('<div class="ve-row ve-grow ve-grow-lvl-' + lvl + (lvl > 3 ? " ve-grow-deep" : "") + (gc ? " is-collapsed" : "") + '" role="option" id="ve-opt-' + self.tab + "-" + k +
             '" data-k="' + k + '" data-level="' + lvl + '" aria-selected="false" aria-expanded="' + (gc ? "false" : "true") + '" aria-setsize="' + total +
-            '" aria-posinset="' + (k + 1) + '" style="top:' + (k * h) + "px;height:" + h + "px" + (lvl > 3 ? ";--ve-gind:" + (lvl - 1) * 12 + "px" : "") + '">' +
+            '" aria-posinset="' + (k + 1) + '" style="top:' + self.topOf(k) + "px;height:" + h + "px" + (lvl > 3 ? ";--ve-gind:" + (lvl - 1) * 12 + "px" : "") + '">' +
             groupHtml(self.tab, it, gc) + "</div>");
           return;
         }
         var open = self.keyOf(it) === self.openKey;
         out.push('<div class="ve-row' + (open ? " is-open" : "") + '" role="option" id="ve-opt-' + self.tab + "-" + k +
           '" data-k="' + k + '" aria-selected="' + (open ? "true" : "false") + '" aria-setsize="' + total + '" aria-posinset="' + (k + 1) +
-          '" style="top:' + (k * h) + "px;height:" + h + "px" + (self.depth ? ";padding-inline-start:" + (0.75 + self.depth * 0.9) + "rem" : "") +
-          '">' + rowHtml(self.tab, it) + "</div>");
+          '" style="top:' + self.topOf(k) + "px;height:" + self.hOf(k) + "px" + (self.depth ? ";padding-inline-start:" + (0.75 + self.depth * 0.9) + "rem" : "") +
+          '">' + rowHtml(self.tab, it, self) + "</div>");
       };
       for (var e = 0; e < extraK.length; e++) renderRow(extraK[e]);
       for (var k = start; k < end; k++) {
@@ -4241,9 +4608,10 @@ function veStoredPair(rec, from, to) {
         renderRow(k);
       }
       this.space.innerHTML = out.join("");
-      this.lastKey = key;
+      this.drawnSlots = this.slotList(extraK, start, end);
+      this.drawn(key);
       if (visible.length) Promise.all(visible).then(function () {
-        if (self.lastKey === key) { self.lastKey = null; self.schedule(); }
+        self.loaded(key);
       }).catch(function (err) { showNotice(self.tab, t("load_error", {msg: err.message})); });
     }
     this.updateSticky(active);
@@ -4729,7 +5097,7 @@ function veStoredPair(rec, from, to) {
     });
   }
 
-  function rowHtml(tab, i) {
+  function rowHtml(tab, i, vl) {
     if (tab === "el") {
       var E = view("el");
       if (i === -1) return "";
@@ -4741,22 +5109,10 @@ function veStoredPair(rec, from, to) {
       if (E.ref[i]) badges += '<span class="ve-mini ve-mini-ref" title="' + esc(t("ref_link_title")) + '">' + esc(t("k_cited")) + "</span>";
       var plat = E.dict.plat[E.plat[i]] || C.GAP_PLATFORM;
       var platBadge = C.rowPlatformLabel(E, i, t);
-      var rels = "";
-      if (E.first[i] >= 0) {
-        var relA = E.dict.rel[E.first[i]], relB = E.dict.rel[E.last[i]];
-        function markedRel(rel) { return C.branchInfo(rel) ? C.releaseMarkHtml(rel, t) : esc(C.releaseShown(rel)); }
-        rels = relA === relB ? markedRel(relA) : markedRel(relA) + "–" + markedRel(relB);
-      }
-      var meta = [];
-      if (E.full) meta.push(esc(kindLabel(E.dict.kind[E.kind[i]])));
-      if (E.names[i]) meta.push('<span class="ve-row-name">' + esc(E.names[i]) + "</span>");
-      if (rels) meta.push(rels);
-      if (E.fig[i]) meta.push('<span title="' + esc(t("v_fig")) + '">▣ ' + E.fig[i] + "</span>");
-      if (E.snip[i]) meta.push('<span title="' + esc(t("v_snip")) + '">❝ ' + E.snip[i] + "</span>");
-      if (E.cit[i]) meta.push('<span title="' + esc(t("has_cit")) + '">⌕ ' + E.cit[i] + "</span>");
-      return '<div class="ve-row-top"><span class="ve-row-id" title="' + esc(E.ids[i]) + '">' + esc(E.ids[i]) + '</span><span class="ve-row-badges">' + badges +
+      return '<div class="ve-row-top"><span class="ve-row-id" title="' + esc(E.ids[i]) + '">' + esc(E.ids[i]) +
+        '</span><span class="ve-row-badges">' + badges +
         '<span class="ve-mini ve-plat-' + esc(plat) + '">' + esc(platBadge) + "</span></span></div>" +
-        '<div class="ve-row-meta">' + meta.join('<span aria-hidden="true">·</span>') + "</div>";
+        elMetaHtml(elRowParts(E, i), vl && vl.sizeState ? elRowLines(vl.sizeState, E, i) : null);
     }
     var D = view(tab);
     if (tab === "q") return questionRowHtml(D, i);
@@ -4765,6 +5121,390 @@ function veStoredPair(rec, from, to) {
     if (tab === "fig" && D.nser[i] > 1) sub.push(esc(t("series_n", { n: D.nser[i] })));
     return '<div class="ve-row-top"><span class="ve-row-title">' + esc(title) + '</span></div>' +
       '<div class="ve-row-meta">' + sub.filter(Boolean).join('<span aria-hidden="true">·</span>') + rowGapHtml(D, i) + "</div>";
+  }
+
+  // ------------------------------------------------------------------ Elementzeile: Metazeile bei Bedarf in mehreren Zeilen
+  // Die Metazeile einer Elementzeile ist »Art · Name · Spanne · Zähler« (Spanne mit Wartungslinie und Vorgänger-Link).
+  // Passt sie in eine Zeile und behält der Name dabei ganz oder mindestens ROW_NAME_MIN Zeichen, bleibt die Zeile wie
+  // bisher: eine Metazeile, Höhe ROW_H.el, ein langer Name endet mit Auslassungszeichen (Tooltip: ganzer Name). Sonst
+  // steht »Art · Name« in der ersten Metazeile und »Spanne · Zähler« darunter (ohne Namen beginnt die Spanne schon
+  // neben der Art, wenn sie dort passt); umbrochen wird nur zwischen ganzen Stücken: zwischen Start und »–Ende« der
+  // Spanne und vor der Gruppe der Zähler (keiner allein in einer Metazeile). Die Liste rechnet die Höhe jeder Zeile
+  // vor dem Zeichnen aus den Breiten der Stücke, die ein verborgenes Messfeld mit denselben Klassen misst. Der Rest
+  // folgt im Leerlauf. Was beim Zeichnen trotzdem überläuft, bekommt eine Zeile mehr (elRowCheck).
+  var ROW_NAME_MIN = 8;
+  // Namen sind in Festbreitenschrift: ein ASCII-Name ist Zeichenzahl mal Zeichenbreite breit, nur andere werden gemessen
+  var ROW_ASCII = /^[\x20-\x7e]*$/;
+  var ROW_SEP = '<span aria-hidden="true">·</span>';
+  var EL_CNT = [["v_fig", "▣"], ["v_snip", "❝"], ["has_cit", "⌕"]];
+  var elSpanCache = new Map();
+  // Virtuelle Liste eines Reiters; die Elementliste rechnet die Höhe je Zeile
+  function newList(tab, el, space) {
+    var vl = new VList(tab, el, space, ROW_H[tab]);
+    if (tab === "el") elRowSizing(vl);
+    return vl;
+  }
+  // Zähler einer Zeile als [Art, Zahl] (Art: Index in EL_CNT)
+  function elCounts(E, i) {
+    var out = [];
+    if (E.fig[i]) out.push([0, E.fig[i]]);
+    if (E.snip[i]) out.push([1, E.snip[i]]);
+    if (E.cit[i]) out.push([2, E.cit[i]]);
+    return out;
+  }
+  // Stücke einer Zeile als HTML: kind, name (Text), span (Liste der umbrechbaren Spannenstücke), cnt (Zähler)
+  function elRowParts(E, i) {
+    return { kind: E.full ? kindLabel(E.dict.kind[E.kind[i]]) : "", name: E.names[i] || "",
+             span: E.first[i] >= 0 ? elSpanParts(E.dict.rel[E.first[i]], E.dict.rel[E.last[i]]) : null,
+             cnt: elCounts(E, i).map(function elCntPart(c) { return elCntHtml(c[0], c[1]); }) };
+  }
+  function elCntHtml(type, n) {
+    return '<span title="' + esc(t(EL_CNT[type][0])) + '">' + EL_CNT[type][1] + " " + n + "</span>";
+  }
+  // Spanne als umbrechbare Stücke (Kern: releaseRowSpanParts), je Start und Ende einmal
+  function elSpanParts(relA, relB) {
+    var key = relA + "\u0001" + relB, hit = elSpanCache.get(key);
+    if (hit) return hit;
+    var parts = C.releaseRowSpanParts(relA, relB, t);
+    elSpanCache.set(key, parts);
+    return parts;
+  }
+  function elNameHtml(name) { return '<span class="ve-row-name" title="' + esc(name) + '">' + esc(name) + "</span>"; }
+  // lines null: eine Metazeile wie bisher; sonst Liste der Metazeilen, je Zeile Stücke [html, Trenner davor]
+  function elMetaHtml(p, lines) {
+    if (!lines) {
+      var meta = [p.kind && esc(p.kind), p.name && elNameHtml(p.name), p.span && p.span.join("")].filter(Boolean);
+      return '<div class="ve-row-meta">' + meta.concat(p.cnt).join(ROW_SEP) + "</div>";
+    }
+    return '<div class="ve-row-meta ve-row-meta-ml">' + lines.map(function elLineHtml(line) {
+      return '<div class="ve-row-line">' + line.map(function elUnitHtml(u, k) { return (k && u[1] ? ROW_SEP : "") + u[0]; }).join("") + "</div>";
+    }).join("") + "</div>";
+  }
+  // Messfeld der Liste: Breite der Metazeile (W), Höhe je Zahl der Metazeilen, Breiten der Stücke (Cache je HTML).
+  // Gilt für eine Breite, Einrückung und Schrift; reset verwirft die Breiten (Schrift gewechselt, Dichte gewechselt).
+  function ElRowSize(vl) {
+    this.vl = vl; this.host = null; this.w = new Map(); this.deficit = new Map(); this.W = 0; this.indent = "";
+    this.generation = 0; this.idle = 0;
+  }
+  var EL_IDLE_MS = 8, EL_MEASURE_BATCH = 64;
+  var elHasIdle = typeof requestIdleCallback === "function" && typeof cancelIdleCallback === "function";
+  ElRowSize.prototype.cancel = function elSizeCancel() {
+    this.generation++;
+    if (this.idle) {
+      if (elHasIdle) cancelIdleCallback(this.idle);
+      else clearTimeout(this.idle);
+    }
+    this.idle = 0;
+  };
+  ElRowSize.prototype.reset = function elSizeReset() {
+    this.cancel();
+    this.w.clear(); this.deficit.clear(); this.W = 0; this.hs = null; this.req = null; this.heights = null;
+  };
+  // Messzeile mit den Maßen einer Zeile (Regel .ve-row,.ve-rowm), aber ohne .ve-row: Abfragen nach Zeilen finden sie nicht
+  ElRowSize.prototype.mount = function elSizeMount() {
+    var h = document.createElement("div");
+    h.className = "ve-row-measure";
+    h.setAttribute("aria-hidden", "true");
+    h.innerHTML = '<div class="ve-rowm"><div class="ve-row-meta ve-row-meta-ml"><div class="ve-row-line">X</div></div></div>' +
+      '<div class="ve-row-meta ve-row-mbox"></div>';
+    this.vl.el.appendChild(h);
+    this.host = h; this.row = h.firstChild; this.meta = this.row.lastChild; this.box = h.lastChild;
+    this.W = 0; this.indent = "";
+  };
+  // Breite W der Metazeile (false: Liste verborgen), bei neuer Breite Zeilenhöhen und Grundbreiten neu
+  ElRowSize.prototype.prepare = function elSizePrepare() {
+    var vl = this.vl;
+    if (!this.host || !this.host.isConnected) this.mount();
+    var indent = vl.depth ? (0.75 + vl.depth * 0.9) + "rem" : "";
+    if (indent !== this.indent) { this.row.style.paddingInlineStart = indent; this.indent = indent; }
+    // Breite mit Bruchteilen (Einrückung in rem, Rasterspalten): clientWidth rundet
+    var W = this.meta.getBoundingClientRect().width;
+    if (W < 40) return false;
+    if (W !== this.W) {
+      this.W = W; this.deficit.clear(); this.hs = null; this.heights = null;
+      if (this.lines) this.lines.fill(0);
+    }
+    if (!this.hs) this.base();
+    return true;
+  };
+  // Zeilenhöhe je Zahl der Metazeilen: ROW_H plus die gemessene Höhe jeder weiteren Metazeile (die Messzeile hat keine
+  // Kopfzeile; ROW_H.el ist die Höhe mit Kopfzeile und einer Metazeile); Abstand, Trenner und Mindestbreite des Namens
+  ElRowSize.prototype.base = function elSizeBase() {
+    var rowH = this.vl.rowH;
+    this.meta.innerHTML = '<div class="ve-row-line">X</div>';
+    var h1 = this.row.getBoundingClientRect().height;
+    this.meta.innerHTML = '<div class="ve-row-line">X</div><div class="ve-row-line">X</div>';
+    var step = this.row.getBoundingClientRect().height - h1;
+    this.hs = [0, rowH];
+    for (var n = 2; n <= 6; n++) this.hs[n] = rowH + Math.ceil((n - 1) * step);
+    this.gap = parseFloat(getComputedStyle(this.box).columnGap) || 0;
+    var zeros = elNameHtml("0000000000".slice(0, ROW_NAME_MIN));
+    this.measure([ROW_SEP, zeros]);
+    this.sep = this.w.get(ROW_SEP) + 2 * this.gap;
+    this.nameMin = this.w.get(zeros);
+  };
+  // Breiten noch nicht gemessener Stücke in einem Zug (ein Layout)
+  ElRowSize.prototype.measure = function elSizeMeasure(htmls) {
+    var todo = [], seen = new Set();
+    for (var j = 0; j < htmls.length; j++) {
+      if (!this.w.has(htmls[j]) && !seen.has(htmls[j])) { seen.add(htmls[j]); todo.push(htmls[j]); }
+    }
+    if (!todo.length) return;
+    this.box.innerHTML = '<span class="ve-row-mp">' + todo.join('</span><span class="ve-row-mp">') + "</span>";
+    var kids = this.box.children;
+    for (var k = 0; k < todo.length; k++) this.w.set(todo[k], kids[k].getBoundingClientRect().width);
+    this.box.innerHTML = "";
+  };
+  // Breite, die der Name in einer einzeiligen Zeile mindestens braucht, und der Spielraum der Zeile: Ein längerer
+  // Name ist ohnehin gekürzt und darf ein Pixel unter dem Mindestmaß bleiben; ohne Namen darf das letzte Stück um ein
+  // halbes Pixel (unsichtbar) überstehen; ein Name bis ROW_NAME_MIN Zeichen braucht seine ganze Breite.
+  function elNameNeed(S, nm) {
+    if (!nm) return [0, 0.5];
+    if (nm.length > ROW_NAME_MIN) return [S.nameMin, 1];
+    if (nm.length === ROW_NAME_MIN) return [S.nameMin, 0];
+    return [ROW_ASCII.test(nm) ? nm.length * S.nameMin / ROW_NAME_MIN : Math.min(S.nameMin, S.w.get(elNameHtml(nm))), 0];
+  }
+  // Breite der Zeile in einer Metazeile mit dem Namen in Mindestbreite (gemessene Breiten aller Stücke vorausgesetzt)
+  function elRowReq(S, E, i) {
+    var kw = E.full ? S.kindW[E.kind[i]] : -1, cnt = elCounts(E, i), need = elNameNeed(S, E.names[i]);
+    var fixed = (kw >= 0 ? kw : 0) + (E.first[i] >= 0 ? S.spanW.get(E.first[i] * 65536 + E.last[i]) : 0) + need[0];
+    var entries = (kw >= 0 ? 1 : 0) + (E.first[i] >= 0 ? 1 : 0) + (E.names[i] ? 1 : 0) + cnt.length;
+    for (var c = 0; c < cnt.length; c++) fixed += S.cntW.get(cnt[c][1] * 4 + cnt[c][0]);
+    return fixed + Math.max(0, entries - 1) * S.sep - need[1];
+  }
+  // Metazeilen einer Zeile (null: eine wie bisher), aus den Breiten, die elRowSizer für diese Zeile gemessen hat. Mit
+  // Namen steht »Art · Name« allein in der ersten Metazeile; ohne Namen beginnt die Spanne schon dort, wenn sie passt.
+  function elRowLines(S, E, i) {
+    var W = elRowWidth(S, E, i);
+    if (!W) return null;
+    var p = elRowParts(E, i), units = [];
+    if (p.kind) units.push(elUnit(S, [esc(p.kind)], false));
+    (p.span || []).forEach(function elSpanUnit(u, k) { units.push(elUnit(S, [u], !k)); });
+    units = units.concat(elCntUnits(S, p.cnt, W));
+    if (!p.name) return elOneLine(elFillLines(S, units, W));
+    var head = (p.kind ? units.shift().h : []).concat([[elNameHtml(p.name), true]]);
+    return elOneLine([head].concat(elFillLines(S, units, W)));
+  }
+  function elOneLine(lines) {
+    return lines.length > 1 || (lines.length && lines[0][0][2]) ? lines : null;
+  }
+  // Stück der Metazeilen aus HTML-Teilen mit Trennern dazwischen: h Teile [html, Trenner davor], w Breite
+  function elUnit(S, htmls, sep) {
+    var w = 0;
+    for (var k = 0; k < htmls.length; k++) w += S.w.get(htmls[k]) + (k ? S.sep : 0);
+    return { h: htmls.map(function elPart(h, k) { return [h, k ? true : sep]; }), w: w };
+  }
+  // Zähler brechen als eine Gruppe um (keiner allein in einer Metazeile); nur eine Gruppe breiter als eine Metazeile
+  // bricht zwischen den Zählern
+  function elCntUnits(S, cnt, W) {
+    if (!cnt.length) return [];
+    var all = elUnit(S, cnt, true);
+    return all.w <= W + 0.01 ? [all] : cnt.map(function elCntUnit(c) { return elUnit(S, [c], true); });
+  }
+  // Breite der Metazeilen einer Zeile, die nicht in eine Metazeile passt (sonst 0: eine Metazeile wie bisher, auch wenn
+  // ihre Stücke noch nicht gemessen sind)
+  function elRowWidth(S, E, i) {
+    var known = S.W && S.E === E && S.req && S.req[i] >= 0;
+    var W = known ? S.W - (S.deficit.size ? S.deficit.get(i) || 0 : 0) : 0;
+    return known && S.req[i] > W + 0.01 ? W : 0;
+  }
+  // Stücke (Art ohne Namen, Spanne, Zähler) auf Metazeilen der Breite W verteilen, umbrochen nur zwischen ganzen Stücken
+  function elFillLines(S, units, W) {
+    var lines = [], cur = [], curW = 0;
+    for (var j = 0; j < units.length; j++) {
+      var u = units[j], add = cur.length ? (u.h[0][1] ? S.sep : S.gap) + u.w : u.w;
+      if (cur.length && curW + add > W + 0.01) { lines.push(cur); cur = []; curW = 0; add = u.w; }
+      // Ein überbreites Spannenstück steht allein. Beim Überlauftest zählt seine Außenkante.
+      if (u.w > S.W && u.h.length === 1 && u.h[0][0].indexOf('class="ve-pred-link"') >= 0) {
+        cur.push(['<span class="ve-row-span-fit">' + u.h[0][0] + '</span>', u.h[0][1], true]);
+      } else cur.push.apply(cur, u.h);
+      curW += add;
+    }
+    if (cur.length) lines.push(cur);
+    return lines;
+  }
+  // Erst den Zeichenbereich messen, dann die übrigen Listenplätze in kurzen Leerlaufabschnitten nachführen.
+  function elRowSizer(vl) {
+    var E = view("el"), S = vl.sizeState, items = vl.items;
+    if (!E || !items.length) { S.cancel(); S.heights = null; return null; }
+    if (!S.prepare()) { S.cancel(); return undefined; }
+    if (S.E !== E || !S.req) {
+      S.E = E; S.kindW = []; S.spanW = new Map(); S.cntW = new Map(); S.deficit.clear();
+      S.req = new Float32Array(E.n).fill(-1); S.lines = new Uint8Array(E.n); S.heights = null;
+    }
+    if (!S.heights || S.version !== vl.version) {
+      S.cancel();
+      S.version = vl.version;
+      S.heights = new Uint16Array(vl.total);
+      S.cursor = 0;
+    }
+    var range = vl.drawRange(vl.total);
+    elSizeRange(S, range[0], range[1]);
+    elQueueSize(S);
+    return S.heights;
+  }
+  function elQueueSize(S) {
+    if (S.idle || S.cursor >= S.vl.items.length) return;
+    var generation = S.generation;
+    function work(deadline) {
+      if (generation !== S.generation) return;
+      S.idle = 0;
+      elSizeIdle(S, deadline);
+    }
+    S.idle = elHasIdle ? requestIdleCallback(work, { timeout: 100 }) : setTimeout(work, 0);
+  }
+  function elSizeIdle(S, deadline) {
+    var vl = S.vl, n = vl.items.length, changed = false;
+    // Liste verborgen (anderer Reiter): nicht messen; die nächste Rechnung (ResizeObserver, relayout) nimmt die Arbeit wieder auf
+    if (!S.prepare()) return;
+    if (!S.heights) { vl.relayout(); return; }
+    var stop = performance.now() + EL_IDLE_MS;
+    do {
+      var end = Math.min(n, S.cursor + EL_MEASURE_BATCH);
+      changed = elSizeRange(S, S.cursor, end) || changed;
+      S.cursor = end;
+    } while (S.cursor < n && performance.now() < stop &&
+             (!deadline || deadline.didTimeout || deadline.timeRemaining() > 1));
+    if (changed) {
+      vl.updateSizedRows(S.heights);
+      vl.schedule();
+    }
+    elQueueSize(S);
+  }
+  function elSizeRange(S, start, end) {
+    var E = S.E, items = S.vl.items;
+    elMeasureNew(S, E, items, start, end);
+    return elRowHeights(S, E, items, start, end);
+  }
+  // Unbekannte Stücke des Abschnitts in einem Layout messen, dann die einzeilige Breite je Element berechnen.
+  function elMeasureNew(S, E, items, start, end) {
+    var acc = { todo: [], kinds: new Map(), spans: new Map(), cnts: new Map() }, fresh = [];
+    var todo = acc.todo, kinds = acc.kinds, spans = acc.spans, cnts = acc.cnts;
+    for (var k = start; k < end; k++) {
+      var i = items[k];
+      if (!(i >= 0) || S.req[i] >= 0 || !(i in E.names)) continue;
+      fresh.push(i);
+      elCollect(S, E, i, acc);
+    }
+    if (!fresh.length) return;
+    kinds.forEach(function elKindNew(label) { if (label) todo.push(esc(label)); });
+    spans.forEach(function elSpanNew(parts) { todo.push.apply(todo, parts); });
+    cnts.forEach(function elCntTodo(h) { todo.push(h); });
+    S.measure(todo);
+    kinds.forEach(function elKindW(label, kc) { S.kindW[kc] = label ? S.w.get(esc(label)) : -1; });
+    spans.forEach(function elSpanW(parts, sk) {
+      S.spanW.set(sk, parts.reduce(function elSpanSum(a, u, j) { return a + S.w.get(u) + (j ? S.gap : 0); }, 0));
+    });
+    cnts.forEach(function elCntW(h, ck) { S.cntW.set(ck, S.w.get(h)); });
+    for (var j = 0; j < fresh.length; j++) S.req[fresh[j]] = elRowReq(S, E, fresh[j]);
+  }
+  // Noch nicht gemessene Stücke einer Zeile vormerken: Art, Spannenstücke, Zähler, kurzer Name außer ASCII
+  function elCollect(S, E, i, acc) {
+    if (E.full && S.kindW[E.kind[i]] == null) acc.kinds.set(E.kind[i], kindLabel(E.dict.kind[E.kind[i]]));
+    var sk = E.first[i] * 65536 + E.last[i];
+    if (E.first[i] >= 0 && !S.spanW.has(sk)) acc.spans.set(sk, elSpanParts(E.dict.rel[E.first[i]], E.dict.rel[E.last[i]]));
+    elCounts(E, i).forEach(function elCntNew(c) { if (!S.cntW.has(c[1] * 4 + c[0])) acc.cnts.set(c[1] * 4 + c[0], elCntHtml(c[0], c[1])); });
+    var nm = E.names[i];
+    if (nm && nm.length < ROW_NAME_MIN && !ROW_ASCII.test(nm)) acc.todo.push(elNameHtml(nm));
+  }
+  // Unvermessene Zeilen, Gruppenköpfe und Platzhalter behalten ihre Grundhöhe (0 in S.heights).
+  function elRowHeights(S, E, items, start, end) {
+    var changed = false;
+    for (var k = start; k < end; k++) {
+      var i = items[k], h = 0;
+      if (i >= 0 && elRowWidth(S, E, i)) {
+        if (!S.lines[i]) S.lines[i] = (elRowLines(S, E, i) || [0]).length;
+        if (S.lines[i] > 1) h = S.hs[Math.min(S.lines[i], S.hs.length - 1)];
+      }
+      if (h !== S.heights[k]) { S.heights[k] = h; changed = true; }
+    }
+    return changed;
+  }
+  // Nach dem Zeichnen: läuft eine Metazeile über oder bleibt dem Namen der einzeiligen Zeile weniger als sein Mindestmaß,
+  // rechnet die Zeile mit entsprechend weniger Breite neu (S.deficit); hat die Schrift nach der Messung gewechselt, misst
+  // die Liste neu. true: neu rechnen.
+  function elRowCheck(vl) {
+    var S = vl.sizeState;
+    if (!S || !S.W || vl.el.clientWidth < 40) return false;
+    var rows = vl.space.children, grew = false;
+    for (var r = 0; r < rows.length; r++) {
+      var i = elRowItem(vl, rows[r]);
+      if (i < 0 || !(S.req[i] >= 0)) continue;
+      var lines = rows[r].querySelectorAll(".ve-row-line"), single = !lines.length;
+      if (single) lines = rows[r].querySelectorAll(".ve-row-meta");
+      if (elFontDrift(S, lines[0])) { S.reset(); return true; }
+      grew = elAddDeficit(S, i, elRowMiss(S, lines, single)) || grew;
+    }
+    return grew;
+  }
+  // Element einer gezeichneten Zeile (-1: Gruppenkopf, Platzhalter)
+  function elRowItem(vl, row) {
+    var i = row.hasAttribute("data-k") && !row.classList.contains("ve-grow") ? vl.items[+row.getAttribute("data-k")] : -1;
+    return i >= 0 ? i : -1;
+  }
+  // Fehlende Breite vormerken (höchstens die halbe Breite); true: die Zeile wird neu gerechnet
+  function elAddDeficit(S, i, miss) {
+    var d = S.deficit.get(i) || 0;
+    if (!(miss > 0) || d >= S.W / 2) return false;
+    S.deficit.set(i, d + Math.ceil(miss) + 1);
+    if (S.lines) S.lines[i] = 0;
+    return true;
+  }
+  // Schrift nach der Messung gewechselt (Ersatzschrift nachgeladen): die Art in der Zeile ist anders breit als gemessen
+  // (höchstens dreimal je Seite)
+  function elFontDrift(S, line) {
+    var kn = line && line.firstChild;
+    if (!kn || kn.nodeType !== 3 || (S.drift || 0) >= 3 || !S.w.has(esc(kn.textContent))) return false;
+    var kr = document.createRange();
+    kr.selectNodeContents(kn);
+    if (Math.abs(kr.getBoundingClientRect().width - S.w.get(esc(kn.textContent))) <= 0.5) return false;
+    S.drift = (S.drift || 0) + 1;
+    return true;
+  }
+  // Fehlende Breite einer gezeichneten Zeile: Überlauf einer Metazeile über ein halbes Pixel, in der einzeiligen Zeile
+  // auch der Name unter seinem Mindestmaß
+  function elRowMiss(S, lines, single) {
+    var miss = 0;
+    for (var l = 0; l < lines.length; l++) {
+      var over = elLineOverflow(lines[l]);
+      if (over > 0.5) miss = Math.max(miss, over);
+      var nm = single && lines[l].querySelector(".ve-row-name");
+      var want = nm ? Math.min(S.nameMin, nm.scrollWidth) : 0, box = nm ? nm.getBoundingClientRect().width : 0;
+      if (nm && box < want - 1.5) miss = Math.max(miss, want - box);
+    }
+    return miss;
+  }
+  // Überstand des letzten Stücks über die Endkante der Metazeile (px mit Bruchteilen; RTL: links)
+  function elLineOverflow(line) {
+    var last = line.lastChild;
+    if (!last) return 0;
+    var r;
+    if (last.nodeType === 1) r = last.getBoundingClientRect();
+    else { var rg = document.createRange(); rg.selectNodeContents(last); r = rg.getBoundingClientRect(); }
+    var lr = line.getBoundingClientRect();
+    return getComputedStyle(line).direction === "rtl" ? lr.left - r.left : r.right - lr.right;
+  }
+  // Elementliste: Zeilenhöhen je Zeile; neu gerechnet bei neuer Listenbreite (auch Rollbalken), geladener Schrift und
+  // gewechselter Dichte
+  function elRowSizing(vl) {
+    vl.sizeState = new ElRowSize(vl);
+    vl.sizer = elRowSizer;
+    vl.check = elRowCheck;
+    var lastW = -1;
+    function redo(reset) {
+      if (reset) vl.sizeState.reset();
+      if (vl.items.length) vl.relayout();
+    }
+    if (typeof ResizeObserver === "function") new ResizeObserver(function elListResized() {
+      var w = vl.el.clientWidth;
+      if (w === lastW && !vl.layoutPending) return;
+      lastW = w;
+      if (w >= 40) redo(false);
+      else vl.sizeState.cancel();
+    }).observe(vl.el);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", function elFontsLoaded() { redo(true); });
+    if (typeof MutationObserver === "function") new MutationObserver(function elDensityChanged() { redo(true); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ["data-density"] });
   }
 
   // Zuordnungszahl einer Zeile. Ohne volle Zuordnungsmatrix (matrix_basis "core", E8) ist „0“ keine Aussage:
@@ -4955,16 +5695,25 @@ function veStoredPair(rec, from, to) {
     } catch (e) { /* file:// u. ä. */ }
   }
 
-  window.addEventListener("popstate", function () {
+  function isRestorableStmt(u) {
+    return u.get("tab") === "st" && state.stmt && /^ST-[0-9a-f]{16}$/.test(state.stmt.id) && !!(stSlot && stSlot.firstChild);
+  }
+  function onPopState() {
+    var u = new URLSearchParams(window.location.search);
     state = C.parseState(window.location.search);
-    if (new URLSearchParams(window.location.search).get("tab") === "doc") state.tab = "doc";
+    if (u.get("tab") === "doc") state.tab = "doc";
     xstate = C.parseExtra(window.location.search);
     if (xstate.tab) state.tab = xstate.tab;
     readDocQuery();
+    if (isRestorableStmt(u)) { enterStMode(); return; }
+    ensurePanels();
+    leaveStMode();
     applyState();
-  });
+  }
+  window.addEventListener("popstate", onPopState);
 
   function applyState() {
+    ensurePanels();
     TABS.forEach(function (tab) {
       if (ui[tab].q.value !== state[tab].q) ui[tab].q.value = state[tab].q || "";
       renderOrderPanel(tab);
@@ -4976,10 +5725,7 @@ function veStoredPair(rec, from, to) {
 
   function selectedKey(tab) { return tab === "el" ? state.id : state[tab].id; }
 
-  function switchTab(tab, push) {
-    if (tab !== "doc" && TABS.indexOf(tab) < 0 && !isExtraTab(tab)) tab = "el";
-    var changed = state.tab !== tab;
-    state.tab = tab;
+  function markActiveTab(tab) {
     app.querySelectorAll(".ve-tab").forEach(function (b) {
       var on = b.getAttribute("data-tab") === tab;
       b.setAttribute("aria-selected", on ? "true" : "false");
@@ -4990,7 +5736,15 @@ function veStoredPair(rec, from, to) {
     TABS.forEach(function (x) { ui[x].panel.hidden = x !== tab; });
     if (ui.doc && ui.doc.panel) ui.doc.panel.hidden = tab !== "doc";
     XTABS.forEach(function (x) { if (xui[x]) xui[x].panel.hidden = x !== tab; });
-    if (push && changed) commit(true);
+  }
+  function switchTab(tab, push) {
+    ensurePanels();
+    var leftSt = leaveStMode();
+    if (tab !== "doc" && TABS.indexOf(tab) < 0 && !isExtraTab(tab)) tab = "el";
+    var changed = state.tab !== tab;
+    state.tab = tab;
+    markActiveTab(tab);
+    if (push && (changed || leftSt)) commit(true);
     if (isExtraTab(tab)) return showExtra(tab);
     if (tab === "doc") return Promise.all([ensureDoc(), ensureHierarchy()]).then(function () { renderDoc(); });
     var ready = withSelectedItem(tab, headUsable(tab) && !data[tab] ? loadHead(tab) : ensureLoaded(tab));
@@ -5022,6 +5776,8 @@ function veStoredPair(rec, from, to) {
       };
       s.onerror = function () { xmodule = null; reject(new Error("static/onto-explorer.js")); };
       document.head.appendChild(s);
+    }).then(function (mod) {
+      return loadScriptOnce("onto-ev-tip.js", "OntoEvTip").catch(function () { return null; }).then(function () { return mod; });
     });
     return xmodule;
   }
@@ -5082,7 +5838,7 @@ function veStoredPair(rec, from, to) {
         var el = app.querySelector('.ve-tab-count[data-count="' + tab + '"]');
         if (typeof n !== "number") return;
         xcounts[tab] = n;
-        if (el) el.textContent = n.toLocaleString(LANG);
+        if (el) { el.textContent = n.toLocaleString(LANG); el.hidden = false; }
       },
       locateId: locateId, resolveDoc: resolveDocNode, doclist: ensureDoc, readingHref: veOntoReadingHref, evidence: veOntoEvidence
     };
@@ -5097,6 +5853,8 @@ function veStoredPair(rec, from, to) {
     });
   }
   function openExtra(tab, params) {
+    ensurePanels();
+    leaveStMode();
     xstate[tab] = {};
     Object.keys(params || {}).forEach(function (key) { if (params[key] && C.XPARAMS[tab].indexOf(key) >= 0) xstate[tab][key] = String(params[key]); });
     state.tab = tab;
@@ -5108,10 +5866,11 @@ function veStoredPair(rec, from, to) {
     if (isExtraTab(state.tab) && xinst[state.tab] && xinst[state.tab].key) xinst[state.tab].key(e);
   });
   // Gegenrichtung der Provenienz: „Begriffe in der Ontologie“ zu einer Aussage (st:<ST-…>) oder einem Element bzw.
-  // Snippet (el:<Kennung>) aus versions/explorer/ontology/ (Schlüssel backlinks/…). Geladen wird erst beim Aufklappen.
+  // Snippet (el:<Kennung>) aus versions/explorer/ontology/ (Schlüssel backlinks/…). Nicht klappbar: lädt direkt beim
+  // Einsetzen der Ansicht über mountOntoTerms.
   function ontoTermsHtml(keys) {
-    return '<details class="ve-onto-terms" data-onto-keys="' + esc(keys.join("\n")) + '"><summary>' + esc(t("onto_terms")) +
-      '</summary><div class="ve-onto-terms-body" role="status">' + esc(t("onto_loading")) + "</div></details>";
+    return '<section class="ve-onto-terms" data-onto-keys="' + esc(keys.join("\n")) + '"><h3 class="ve-onto-terms-head">' +
+      esc(t("onto_terms")) + '</h3><div class="ve-onto-terms-body" role="status">' + esc(t("onto_loading")) + "</div></section>";
   }
   var ontoMeta = null;
   function ontoShardJson(key) {
@@ -5135,11 +5894,11 @@ function veStoredPair(rec, from, to) {
     return link ? ontoDirRows(meta, link[1]).then(function (rows) { return { n: link[0], e: rows }; }) : null;
   }
 
-  function loadOntoTerms(details) {
-    if (details.getAttribute("data-loaded")) return;
-    details.setAttribute("data-loaded", "1");
-    var body = details.querySelector(".ve-onto-terms-body");
-    var keys = (details.getAttribute("data-onto-keys") || "").split("\n").filter(Boolean);
+  function loadOntoTerms(box) {
+    if (box.getAttribute("data-loaded")) return;
+    box.setAttribute("data-loaded", "1");
+    var body = box.querySelector(".ve-onto-terms-body");
+    var keys = (box.getAttribute("data-onto-keys") || "").split("\n").filter(Boolean);
     if (!ontoMeta) ontoMeta = ontoShardJson("meta");
     ontoMeta.then(function (meta) {
       var info = meta && meta.schema === "onto-explorer@1" && meta.files ? meta.files.backlinks : null;
@@ -5156,23 +5915,23 @@ function veStoredPair(rec, from, to) {
         total += hit.n || 0;
         hit.e.forEach(function (row) { if (!seen[row[0]]) { seen[row[0]] = 1; rows.push(row); } });
       });
-      if (!rows.length) { body.textContent = t("onto_terms_none"); details.setAttribute("data-loaded", "2"); return; }
+      if (!rows.length) { body.textContent = t("onto_terms_none"); box.setAttribute("data-loaded", "2"); return; }
       body.innerHTML = '<ul class="ve-onto-terms-list">' + rows.map(function (row) {
         return '<li><a href="' + esc(window.location.pathname + C.mergeExtra("", "onto", { onto: { en: row[0] } })) + '" data-onto-en="' + esc(row[0]) + '">' +
           esc(row[1] || row[0]) + '</a> <span class="ve-muted">' + esc(row[2] || "") + "</span></li>";
       }).join("") + "</ul>" + (total > rows.length ? '<p class="ve-muted">' + esc(t("onto_capped", { n: rows.length, total: total })) + "</p>" : "");
-      details.setAttribute("data-loaded", "2");
+      box.setAttribute("data-loaded", "2");
     }).catch(function () {
       ontoMeta = null;
-      details.removeAttribute("data-loaded");
+      box.removeAttribute("data-loaded");
       body.textContent = t("onto_gap", { field: "versions/explorer/ontology/index.json" });
-      details.setAttribute("data-gap", "1");
+      box.setAttribute("data-gap", "1");
     });
   }
-  document.addEventListener("toggle", function (e) {
-    var d = e.target;
-    if (d && d.classList && d.classList.contains("ve-onto-terms") && d.open) loadOntoTerms(d);
-  }, true);
+  function mountOntoTerms(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll(".ve-onto-terms[data-onto-keys]").forEach(function (box) { loadOntoTerms(box); });
+  }
   function replaceLocationHash(hash) {
     try {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + (hash || ""));
@@ -5198,6 +5957,8 @@ function veStoredPair(rec, from, to) {
     return { tab: tab, id: id, hash: u.hash || "" };
   }
   function openInternalItemLink(hit) {
+    ensurePanels();
+    leaveStMode();
     if (state.tab === hit.tab && state[hit.tab].id === hit.id) {
       if (hit.hash && window.location.hash !== hit.hash) {
         replaceLocationHash(hit.hash);
@@ -5216,30 +5977,45 @@ function veStoredPair(rec, from, to) {
     }
     if (window.location.hash !== hit.hash) replaceLocationHash(hit.hash);
   }
-  document.addEventListener("click", function (e) {
+  function isPlainClick(e) {
+    return !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.button;
+  }
+  function handleExtraLinkClick(e) {
+    if (!isPlainClick(e)) return false;
     var a = e.target.closest ? e.target.closest("a[data-onto-en]") : null;
-    if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) {
+    if (a) {
       e.preventDefault();
       openExtra("onto", { en: a.getAttribute("data-onto-en") });
-      return;
+      return true;
     }
     var c = e.target.closest ? e.target.closest("a[data-goto-cs]") : null;
-    if (c && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) {
+    if (c) {
       e.preventDefault();
       openExtra("cs", { cdoc: c.getAttribute("data-goto-cs") });
+      return true;
     }
-  });
-  // Auf app vor dem document-Router von fold.js: verhindert vollständiges Neuladen bei internen Snippet-/Schaubild-Links.
-  app.addEventListener("click", function (e) {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    return false;
+  }
+  // Auf app vor dem document-Router von fold.js: verhindert vollständiges Neuladen bei Ontologie-, Änderungssatz-,
+  // Snippet- und Schaubild-Links innerhalb des Explorers (einschließlich Aussagen-Slot).
+  function onAppClick(e) {
+    if (handleExtraLinkClick(e) || !isPlainClick(e)) return;
     var link = e.target.closest ? e.target.closest("a[href]") : null;
     var hit = internalItemLink(link);
     if (hit) {
       e.preventDefault();
       openInternalItemLink(hit);
     }
-  });
+  }
+  app.addEventListener("click", onAppClick);
+  document.addEventListener("click", handleExtraLinkClick);
   window.VEOntoTermsHtml = ontoTermsHtml;
+  window.VEOntoTermsMount = mountOntoTerms;
+  window.VEEvContext = {
+    root: ROOT, t: t, esc: esc, C: C, ensureLoaded: ensureLoaded, view: view,
+    kindLabel: kindLabel, stems: stems, ensureDoc: ensureDoc, ensureHierarchy: ensureHierarchy,
+    ontoStem: veOntoStem
+  };
   window.VERecordStems = function () { return ensureLoaded("el").then(function () { return stems("rec"); }); };
   // Dokumentliste für das Aussagenblatt ohne Aussagenfamilie (Titel der Fundstellen); leer, wenn sie fehlt.
   window.VEDocList = function () { return ensureDoc().then(function (payload) { return (payload && payload.documents) || []; }); };
@@ -5444,6 +6220,9 @@ function veStoredPair(rec, from, to) {
     measure("ve:" + tab + ":head", "ve:" + tab + ":start");
   }
 
+  function setListCount(tab, text) {
+    if (ui[tab] && ui[tab].count) ui[tab].count.textContent = text;
+  }
   function ensureLoaded(tab) {
     if (data[tab]) {
       if (tab === "el" && state.tab !== "el" && data.el.listColumns)
@@ -5460,7 +6239,7 @@ function veStoredPair(rec, from, to) {
         .then(function () { updateTabCounts(); })
         .catch(function (err) {
           loading.el = null;   // späterer Bereichswechsel versucht es erneut
-          if (!pageHidden) ui.el.count.textContent = C.isNetworkError(err) ? t("err_net") : t("load_error", { msg: err.message });
+          if (!pageHidden) setListCount("el", C.isNetworkError(err) ? t("err_net") : t("load_error", { msg: err.message }));
         });
       return loading.el;
     }
@@ -5474,7 +6253,7 @@ function veStoredPair(rec, from, to) {
           updateTabCounts();
         }).catch(function () {
           data.q = null;
-          ui.q.count.textContent = t("q_missing");
+          setListCount("q", t("q_missing"));
           showNotice("q", t("q_missing"));
           loading.q = null;
         });
@@ -5492,7 +6271,7 @@ function veStoredPair(rec, from, to) {
         });
       }).catch(function () {
         data[tab] = null;
-        ui[tab].count.textContent = t("items_missing");
+        setListCount(tab, t("items_missing"));
         showNotice(tab, t("items_missing"));
         loading[tab] = null;
       });
@@ -5500,12 +6279,21 @@ function veStoredPair(rec, from, to) {
   }
 
   function showNotice(tab, msg) {
+    if (!ui[tab] || !ui[tab].notice) return;
     var n = ui[tab].notice;
     n.textContent = msg;
     n.hidden = false;
   }
 
+  function paintTabCounts(vals) {
+    app.querySelectorAll("[data-count]").forEach(function (s) {
+      var v = vals[s.getAttribute("data-count")];
+      s.textContent = v != null ? num(v) : "";
+      s.hidden = v == null;
+    });
+  }
   function updateTabCounts() {
+    if (stMode) return;
     // Zähler aus dem ersten geladenen Index (alle drei tragen "counts"), sonst je Reiter sein eigener Umfang
     var c = {};
     ["el", "snip", "fig", "q"].forEach(function (x) {
@@ -5519,10 +6307,7 @@ function veStoredPair(rec, from, to) {
     if (docN == null && data.el && data.el.head && typeof data.el.head.doclist_n === "number") docN = data.el.head.doclist_n;
     var vals = { doc: docN, el: size("el", c.elements), fig: size("fig", c.figures), snip: size("snip", c.snippets),
                  q: size("q", c.questions), onto: xcounts.onto, cs: xcounts.cs };
-    app.querySelectorAll("[data-count]").forEach(function (s) {
-      var v = vals[s.getAttribute("data-count")];
-      s.textContent = v != null ? num(v) : "";
-    });
+    paintTabCounts(vals);
   }
 
   function ensurePdfCatalog() {
@@ -5656,7 +6441,7 @@ function veStoredPair(rec, from, to) {
       r.vlist.depth = 0;
       r.vlist.setItems(list, function (i) { return D.ids[i]; });
     }
-    if (targetId && openChanged && !mismatch && r.vlist.active >= 0) r.vlist.ensureVisible(r.vlist.active);
+    if (targetId && openChanged && !mismatch && r.vlist.active >= 0) r.vlist.showActive();
     var total = D.n;
     r.count.textContent = t("results", { n: num(res.matches.length), total: num(total) });
     var ac = C.activeCount(state, tab);
@@ -6706,11 +7491,9 @@ function veStoredPair(rec, from, to) {
     return true;
   }
 
-  // Kennung, deren Detail geladen wird: Teilkennung → Einheit; gefaltete Schaubild-Einheit (SU-…) → ihr
-  // Katalogbild (FIG-…). Die Zuordnung steht nur in der vollen Liste, ein direkter Link wartet deshalb auf sie.
-  function itemFetchId(tab, id, sp) {
-    var snip = data.snip;
-    if (sp && snip && snip.byId && !snip.byId.has(id) && snip.byId.has(sp.unitId)) return Promise.resolve(sp.unitId);
+  // Eine Teilkennung hat ein eigenes Detail in versions/einheiten. Der Host bleibt
+  // der Rückfall bei fehlendem Detail. Gefaltete Schaubilder folgen der Katalog-Zuordnung.
+  function itemFetchId(tab, id) {
     if (tab !== "fig" || !/^SU-/.test(id)) return Promise.resolve(id);
     return ensureLoaded("fig").then(function () { return itemAliases(view("fig"))[id] || id; }, function () { return id; });
   }
@@ -6790,7 +7573,7 @@ function veStoredPair(rec, from, to) {
       var page = index != null ? D.page[index] : null;
       return C.loadUnitDetail(ROOT, targetId, doc && page > 0 ? { doc: doc, page: page } : null, signal);
     }
-    itemFetchId(tab, id, sp).then(function (resolved) {
+    itemFetchId(tab, id).then(function (resolved) {
       fetchId = resolved;
       return fetchDetailFor(fetchId);
     }).catch(function (err) {
@@ -6871,11 +7654,19 @@ function veStoredPair(rec, from, to) {
   // Snippet; Spannen mit anderem Inhalts-Hash (Snippet-Manifest) erscheinen, sind aber nicht vergleichbar.
   function mountSnipRevisions(vbody, info) {
     var box = vbody.querySelector("[data-role=sniprev]");
+    var shot = vbody.querySelector("[data-role=snipshot]");
+    var snapshot = veSnippetSnapshotUpdater(shot, info, { core: C, root: ROOT, t: t, esc: esc,
+      evidence: snapshotHtml, observe: figObserve });
+    snapshot(state.sto || state.sfrom);
     SR.ctl = null;
     if (!box) return;
     SR.ctl = K.mountSnippet(box, info, {
       from: state.sfrom, to: state.sto, mode: cmpMode, onMode: function (m) { cmpMode = m; },
-      onChange: function (a, b) { state.sfrom = a || ""; state.sto = b || ""; commit(false); }
+      observeImages: figObserve,
+      onChange: function (a, b) {
+        state.sfrom = a || ""; state.sto = b || ""; commit(false);
+        snapshot(b || a);
+      }
     });
   }
 
@@ -7003,9 +7794,9 @@ function veStoredPair(rec, from, to) {
       }
     }
     if (!isFig) {
+      h += '<div data-role="snipshot"></div>';
       var seriesGap = C.emptySeriesGap(info.series);
       if (seriesGap) h += '<p class="ve-series-gap">' + esc(localizeGapText(seriesGap)) + "</p>";
-      h += snapshotHtml(info);
     }
     var spanText = C.tpsSpanText(info);
     var partsBody = (!isFig && !C.itemUsesTps(info)) ? C.partTablesHtml(info, ROOT, { esc: esc, t: t }) : "";
@@ -7067,8 +7858,8 @@ function veStoredPair(rec, from, to) {
       (ref ? ' <span class="ve-mini ve-mini-ref">' + esc(t("k_cited")) + "</span>" : "");
   }
 
-  function snapshotHtml(info) {
-    var selected = state.sto || info.text_release || info.trel || "";
+  function snapshotHtml(info, release) {
+    var selected = release || info.text_release || info.trel || "";
     var shots = C.snapshotEvidence(info, selected), h = "";
     if (/^(ambiguous|unbound)$/.test(info.evidence_status || "")) return '<p class="ve-muted">' + esc(t("evidence_unbound")) + '</p>';
     if (!shots.length && (info.screenshot_asset || info.evidence_by_release)) return '<p class="ve-muted">' + esc(t("evidence_unbound")) + '</p>';
@@ -9834,6 +10625,7 @@ function veStoredPair(rec, from, to) {
         .then(function () { return loadScriptOnce("lesesicht-kern.js", "LesesichtKern"); })
         .then(function () { return loadScriptOnce("lesesicht.js", "Lesesicht"); })
         .then(function () { return loadScriptOnce("lesesicht-fokus.js", "LesesichtFokus"); })
+        .then(function () { return loadScriptOnce("lesesicht-kette.js", "LesesichtKette"); })
         .then(function () { return loadScriptOnce("lesesicht-schaubild.js", "LesesichtSchaubild"); })
         .then(function () { return loadScriptOnce("lesesicht-kontext.js", "LesesichtKontext"); })
         .then(function () { return loadScriptOnce("lesesicht-fenster.js", "LesesichtFenster"); })
@@ -10027,30 +10819,26 @@ function veStoredPair(rec, from, to) {
   // ------------------------------------------------------------------ Start
   // Deep-Link auch als Fragment: versions.html#SWS_X oder #id=SWS_X (nur im Reiter Anforderungen,
   // damit Teil-Anker wie ?tab=snip&sid=SU-…#s1-2 erhalten bleiben).
-  if (state.tab === "el" && !state.id && window.location.hash) {
+  if (state.tab === "el" && !state.id && !state.stmt && window.location.hash) {
     var hm = /^#(?:id=)?([A-Za-z][\w.\-]*)$/.exec(window.location.hash);
     if (hm) {
       state.id = hm[1];
       try { window.history.replaceState(null, "", window.location.pathname + C.serializeState(state)); } catch (e) { /* ignore */ }
     }
   }
-  build();
-  if (restoreOrder()) {
-    try { window.history.replaceState(window.history.state, "", window.location.pathname + C.serializeState(state) + window.location.hash); }
-    catch (e) { /* ignore */ }
+  // Bei Ziel tab=st mit gültiger Aussagenkennung nur die Reiterleiste und den Aussagen-Slot anlegen;
+  // die übrigen Explorer-Panels (Suchhierarchie, Facetten, Listen) erst bei Reiterwechsel bauen.
+  var initialStmt = !!(state.stmt && /^ST-[0-9a-f]{16}$/.test(state.stmt.id) && !state.id && !xstate.tab &&
+    new URLSearchParams(window.location.search).get("tab") === "st");
+  buildTabs();
+  if (initialStmt) {
+    enterStMode();
+  } else {
+    ensurePanels();
+    try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    switchTab(state.tab, false);
+    layout();
   }
-  canonicalOrderUrl();
-  TABS.forEach(function (tab) {
-    renderOrderPanel(tab);
-  });
-  // Katalog (Liste) und Filterliste starten in allen drei Reitern sichtbar, auch bei einem Deep-Link.
-  TABS.forEach(function (tab) {
-    if (C.catalogCollapsedOnLoad(tab, state)) setCollapsed(tab, true);
-  });
-  try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
-  TABS.forEach(function (tab) { ui[tab].q.value = state[tab].q || ""; });
-  switchTab(state.tab, false);
-  layout();
 })();
 
 /* ======================================================================== Aussage (tab=st) */
@@ -10214,7 +11002,9 @@ function veStoredPair(rec, from, to) {
   sheet.className = "ve-statement";
   sheet.setAttribute("aria-label", L.title + " " + st.id);
   sheet.innerHTML = "<h2>" + esc(L.title) + " " + esc(st.id) + "</h2><p data-role=\"st-body\">…</p>";
-  app.parentNode.insertBefore(sheet, app);
+  var stMount = app.querySelector ? app.querySelector('[data-role="st-slot"]') : null;
+  if (stMount && stMount.appendChild) stMount.appendChild(sheet);
+  else if (app.parentNode && app.parentNode.insertBefore) app.parentNode.insertBefore(sheet, app);
   function resolution(c) {
     if (c.art === "release_change") return L.change;
     var a = String(c.aufloesung || "");
@@ -10320,10 +11110,22 @@ function veStoredPair(rec, from, to) {
       parts.push(html);
     });
     sheet.querySelector('[data-role="st-body"]').outerHTML = parentHtml() + upstreamSheetHtml(rec, doc) +
-      (parts.length ? parts.join("") : "<p>" + esc(L.none) + "</p>") +
-      (typeof window.VEOntoTermsHtml === "function" ? window.VEOntoTermsHtml(["st:" + st.id]) : "");
+      (parts.length ? parts.join("") : "<p>" + esc(L.none) + "</p>") + stTermsHtml();
+    mountStTerms(sheet);
   }
-  function say(text) { sheet.querySelector('[data-role="st-body"]').textContent = text; }
+  function stTermsHtml() {
+    return typeof window.VEOntoTermsHtml === "function" ? window.VEOntoTermsHtml(["st:" + st.id]) : "";
+  }
+  function mountStTerms(box) {
+    if (typeof window.VEOntoTermsMount === "function") window.VEOntoTermsMount(box);
+  }
+  function say(text) {
+    sheet.querySelector('[data-role="st-body"]').textContent = text;
+    if (typeof window.VEOntoTermsHtml === "function" && sheet.querySelector && !sheet.querySelector(".ve-onto-terms") && sheet.insertAdjacentHTML) {
+      sheet.insertAdjacentHTML("beforeend", stTermsHtml());
+      mountStTerms(sheet);
+    }
+  }
   var base = root + "versions/explorer/statements/";
   var family = globalThis.KShard && typeof globalThis.KShard.open === "function" ? globalThis.KShard.open(base) : null;
   function familyJson(key) {
@@ -10389,12 +11191,17 @@ function veStoredPair(rec, from, to) {
     var linked = places.filter(function (l) { return l.href; }).length, total = Math.max(hit ? hit.total : 0, places.length);
     var html = "<p>" + esc(trUp("st_gap_family")) + "</p>";
     html += places.length ? placesHtml(total, places, linked) : "<p>" + esc(trUp("st_gap_unplaced", { id: st.id })) + "</p>";
-    sheet.querySelector('[data-role="st-body"]').outerHTML = '<div data-role="st-body" class="ve-st-gap">' + html + "</div>";
+    var ontoHtml = typeof window.VEOntoTermsHtml === "function" ? window.VEOntoTermsHtml(["st:" + st.id]) : "";
+    sheet.querySelector('[data-role="st-body"]').outerHTML = '<div data-role="st-body" class="ve-st-gap">' + html + "</div>" + ontoHtml;
+    if (typeof window.VEOntoTermsMount === "function") window.VEOntoTermsMount(sheet);
   }
   // Nur ohne Aussagenfamilie (benannte Lücke st_gap_family); ist sie gebaut, bleibt das Aussageblatt mit seinen Sätzen.
+  // Im Browser (VEOntoTermsHtml vorhanden) lädt ontoPlaces parallel zum Abruf der Aussagenfamilie, weil die
+  // Gegenrichtung „Begriffe in der Ontologie“ die Ontologie-Shards ohnehin sofort braucht.
+  var prePlaces = typeof window.VEOntoTermsHtml === "function" ? ontoPlaces() : null;
   function fallback(err, gapText) {
     if (!familyAbsent(err)) return say(gapText);
-    return ontoPlaces().then(function (hit) {
+    return (prePlaces || ontoPlaces()).then(function (hit) {
       var places = placeList(hit, []);
       if (places.length === 1 && places[0].href && (!hit || hit.total <= 1)) {
         sheet.querySelector('[data-role="st-body"]').textContent = trUp("st_redirect");

@@ -3,7 +3,7 @@
  *
  * Erweitert window.ChangesetViewParts.PairView (static/changeset-view.js) wie die frühere Paarseite: ein Klick oder j/k
  * setzt den Cursor auf ein Ziel (.cv-t: Satz, Tabellenzeile, Schaubild); die Gegenspalte zeigt das Gegenstück (auch
- * in einem anderen Dokument, series_cross_doc) und richtet es auf Höhe des Cursors aus. Satzgenau, wo die Satzpaare der
+ * in einem anderen Dokument, series_cross_doc) und holt es nur bei Bedarf minimal ins Sichtfeld. Satzgenau, wo die Satzpaare der
  * Kette es belegen (static/changeset-view-paar.js), sonst die Einheit; Cursor und Gegenstück tragen dieselbe Markierung.
  * Bei geänderten und verschobenen Einheiten markiert die Ansicht die geänderten Wörter beider Seiten als zusammenhängende
  * Spannen (Wortoperationen aus changeset-view-kern.js), bei neuen und entfernten die ganze Einheit und eine Marke an der
@@ -107,6 +107,12 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     if (focus !== false) target.focus({ preventScroll: true });
   };
 
+  PairView.prototype.recordCursor = function (side, cur) {
+    if (!this.cols[side].isHome() || !cur.res.uid) return;
+    const dc = cur.el.getAttribute("data-c") || "";
+    this.ctx.set({ cu: side + ":" + (/~\d+$/.test(dc) ? dc : cur.res.uid) }, false);
+  };
+
   // opts: {focus, noScroll}; Zusage, die nach Markieren und Ausrichten erfüllt ist.
   PairView.prototype.place = function (side, target, opts) {
     const self = this;
@@ -116,10 +122,10 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     this.unpin(side, target);
     const cur = this.cur = { side: side, el: target, res: this.resolve(side, target), ops: [] };
     this.focusTarget(target, o.focus);
-    const shift = o.noScroll ? 0 : this.cols[side].ensureVisible(target);
-    if (this.cols[side].isHome() && cur.res.uid) this.ctx.set({ cu: side + ":" + cur.res.uid }, false);
+    if (!o.noScroll) this.cols[side].ensureVisible(target);
+    this.recordCursor(side, cur);
     return this.prepare(cur.res).then(function () { return self.ready(side, cur.res); }).then(function () {
-      if (self.cur === cur) self.finish(cur, { shift: shift, noScroll: o.noScroll, focus: o.focus });
+      if (self.cur === cur) self.finish(cur, { noScroll: o.noScroll, focus: o.focus });
     }).catch(function () { if (self.cur === cur) self.followTip(); });
   };
 
@@ -165,11 +171,11 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     return peerUnit;
   };
 
-  // view: {shift, noScroll, focus}; ausgerichtet wird das Gegenstück in der Form der Zuordnung (Satz, Zeile, Einheit).
+  // view: {noScroll, focus}; ausgerichtet wird das Gegenstück in der Form der Zuordnung (Satz, Zeile, Einheit).
   PairView.prototype.finish = function (cur, view) {
     const peerEl = this.markPeer(cur, this.kindOf(cur.side, cur.res.uid));
     const pairEl = this.markPair(cur, this.counterpart(cur.side, cur.el, cur.res)) || peerEl;
-    if (pairEl && !view.noScroll) this.align(cur.side, cur.el, pairEl, view.shift);
+    if (pairEl && !view.noScroll) this.align(cur.side, pairEl);
     if (!view.noScroll && this.stacked()) cvRevealInPage(cur.el);
     this.followTip();
     if (view.focus === false || document.activeElement === cur.el) return;
@@ -221,11 +227,28 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     return mark;
   };
 
-  // Gegenstück auf die Höhe des Cursors; liegen die Spalten untereinander, an den Anfang seiner eigenen Spalte.
-  PairView.prototype.align = function (side, el, peerEl, shift) {
+  const cvPeerPad = 8;
+  const cvPeerNeed = 24;
+
+  // Gegenstück gilt in seiner Spalte als sichtbar, wenn Oberkante und erste 24 px (oder volle Höhe) im Fenster liegen.
+  const cvPeerVisible = function (box, r) {
+    const need = Math.min(r.height, cvPeerNeed);
+    return r.top >= box.top && r.top + need <= box.bottom;
+  };
+
+  // Minimaler Versatz ("nearest") in die Nachbarspalte: oberhalb oder zu hoch an die Oberkante (+8 px), sonst Unterkante (-8 px).
+  const cvPeerDelta = function (box, r) {
+    if (r.top < box.top || r.height > box.height - cvPeerPad * 2) return r.top - (box.top + cvPeerPad);
+    return r.bottom - (box.bottom - cvPeerPad);
+  };
+
+  // Nachbarspalte nur bei verdecktem Gegenstück minimal nachführen, damit sie bei j/k oder Pfeiltasten nicht springt.
+  PairView.prototype.align = function (side, peerEl) {
     const oc = this.cols[P.other(side)];
-    const top = this.stacked() ? oc.scroll.getBoundingClientRect().top + 8 : el.getBoundingClientRect().top - shift;
-    oc.scrollTo(oc.scroll.scrollTop + (peerEl.getBoundingClientRect().top - top));
+    const box = oc.scroll.getBoundingClientRect();
+    const r = peerEl.getBoundingClientRect();
+    if (cvPeerVisible(box, r)) return;
+    oc.scrollTo(oc.scroll.scrollTop + cvPeerDelta(box, r));
   };
 
   PairView.prototype.goHome = function (side) {

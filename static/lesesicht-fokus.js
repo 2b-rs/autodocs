@@ -133,6 +133,7 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     if (!spans.length) return false;
     this.doc.querySelectorAll(".ve-rd-s.is-focus").forEach(function (el) { el.classList.remove("is-focus"); });
     spans.forEach(function (el) { el.classList.add("is-focus"); });
+    if (this.focusRef !== ref) this.dropSearch();
     this.focusRef = ref;
     if (this.ctx.get().hs !== ref) this.ctx.set({ hs: ref }, false);
     this.renderBox();
@@ -154,7 +155,7 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   LsView.prototype.blur = function (keepUrl) {
     this.doc.querySelectorAll(".ve-rd-s.is-focus").forEach(function (el) { el.classList.remove("is-focus"); });
     this.focusRef = "";
-    if (!keepUrl && this.ctx.get().hs) this.ctx.set({ hs: "" }, false);
+    if (!keepUrl) { this.dropSearch(); if (this.ctx.get().hs) this.ctx.set({ hs: "" }, false); }
     this.renderBox();
   };
 
@@ -369,15 +370,16 @@ if (typeof window !== "undefined" && window.Lesesicht) {
 
   // ------------------------------------------------------------------ Tastatur: Nachbar-Release
   // Konstitutive Einheit der Anforderung id im Release rel (Datensatz versions/data, ein Eintrag).
-  LsView.prototype.requirementUnit = function (rel, id) {
-    const self = this;
+  LsView.prototype.requirementUnit = function (rel, id, ctx) {
+    const src = (ctx && ctx.data) || this.data;
+    const label = (ctx && ctx.relLabel) || this.releaseLabel(rel);
     const K = window.LesesichtKern;
     if (!K.isRequirementId(id)) return Promise.resolve("");
-    const family = window.Wortlaut.family(this.data.page, "data");
+    const family = window.Wortlaut.family(src.page, "data");
     return family.getText(id + ".json").then(function (text) {
-      const place = K.documentPlace(JSON.parse(text), self.releaseLabel(rel), window.BundleKeys);
-      return place.stem === self.data.stem ? place.unit : "";
-    }).catch(function () { return ""; });
+      const place = K.documentPlace(JSON.parse(text), label, window.BundleKeys);
+      return place.stem === src.stem ? place.unit : "";
+    }).catch(function (err) { if (err && err.network) throw err; return ""; });
   };
 
   // Angezeigte Texte (mit Tabellenzeilen) der Zeilen rows im Release rel; "" für Einheiten ohne Eintrag. memo hält
@@ -389,12 +391,13 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     return err;
   };
 
-  LsView.prototype.textsOf = function (rows, rel, memo) {
+  LsView.prototype.textsOf = function (rows, rel, memo, data) {
     const self = this;
+    const src = data || this.data;
     const seen = memo || {};
     return Promise.all(rows.map(function (row) {
       if (!seen[row.id]) {
-        seen[row.id] = self.data.unit(row).then(function (res) {
+        seen[row.id] = src.unit(row).then(function (res) {
           if (res && res.network) throw lfNetwork(row);
           return res && res.entry ? self.shownText(res.entry, rel) : "";
         });
@@ -412,12 +415,12 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   };
 
   // Kandidaten in Gruppen zu BATCH laden und prüfen; fertig, sobald einer trifft (wenige Pakete je Suche).
-  LsView.prototype.scanFor = function (cands, rel, find, memo, from) {
+  LsView.prototype.scanFor = function (cands, ctx, find, from) {
     const self = this;
     const batch = cands.slice(from, from + BATCH);
     if (!batch.length) return Promise.resolve(null);
-    return this.textsOf(batch, rel, memo).then(function (texts) {
-      return lfFirstHit(batch, texts, find) || self.scanFor(cands, rel, find, memo, from + BATCH);
+    return this.textsOf(batch, ctx.rel, ctx.memo, ctx.data).then(function (texts) {
+      return lfFirstHit(batch, texts, find) || self.scanFor(cands, ctx, find, from + BATCH);
     });
   };
 
@@ -428,31 +431,44 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     return same.length > 1 && at > 0 ? at / (same.length - 1) : 0;
   };
 
-  // Treffer im Nachbar-Release: gleicher Wortlaut in den Kandidaten, sonst dieselbe Anforderung (exact: false).
-  LsView.prototype.matchIn = function (rel, rows, row, sentence) {
-    const self = this;
-    const K = window.LesesichtKern;
-    const cands = K.releaseCandidates(rows, row, CANDIDATES, this.sectionShare(row));
-    const id = K.leadingRequirement(sentence);
-    const memo = {};
-    return this.scanFor(cands, rel, function (t) { return K.findSentence(t, sentence); }, memo, 0).then(function (same) {
-      if (same) return Object.assign(same, { exact: true });
-      if (!id) return null;
-      return self.scanFor(cands, rel, function (t) { return K.findRequirement(t, id); }, memo, 0).then(function (req) {
-        return req ? Object.assign(req, { exact: false }) : self.requirementHit(rel, rows, id, sentence);
+  // Treffer im Nachbar-Release:
+  // 1. gleicher Wortlaut in den Kandidaten,
+  // 2. gleicher Wortlaut über die Anforderungs-ID-Einheit (requirementHit mit exact: true),
+  // 3. Satzpaar der Kette (static/lesesicht-kette.js),
+  // 4. dieselbe Anforderung mit geändertem Wortlaut (exact: false).
+  LsView.prototype.matchIn = function (q) {
+    const self = this, K = window.LesesichtKern;
+    const share = typeof q.share === "number" ? q.share : this.sectionShare(q.info.row);
+    const cands = K.releaseCandidates(q.rows, q.info.row, CANDIDATES, share);
+    const id = K.leadingRequirement(q.sentence);
+    const ctx = Object.assign({ from: this.release, data: this.data }, q, { memo: {} });
+    return this.scanFor(cands, ctx, function (t) { return K.findSentence(t, ctx.sentence); }, 0).then(function (same) {
+      return same ? Object.assign(same, { exact: true }) : self.matchFallback(cands, ctx, id);
+    });
+  };
+
+  LsView.prototype.matchFallback = function (cands, ctx, id) {
+    const self = this, K = window.LesesichtKern;
+    const reqP = id ? this.requirementHit(ctx.rel, ctx.rows, id, ctx.sentence, ctx) : Promise.resolve(null);
+    return reqP.then(function (reqHit) {
+      if (reqHit && reqHit.exact) return reqHit;
+      const chainP = self.chainOrKeep ? self.chainOrKeep(ctx, reqHit) : Promise.resolve(null);
+      return chainP.then(function (chained) {
+        if (chained || !id) return chained;
+        return self.scanFor(cands, ctx, function (t) { return K.findRequirement(t, id); }, 0).then(function (req) {
+          return req ? Object.assign(req, { exact: false }) : reqHit;
+        });
       });
     });
   };
 
-  LsView.prototype.requirementHit = function (rel, rows, id, sentence) {
-    const self = this;
-    const K = window.LesesichtKern;
-    return this.requirementUnit(rel, id).then(function (unit) {
+  LsView.prototype.requirementHit = function (rel, rows, id, sentence, ctx) {
+    const self = this, K = window.LesesichtKern;
+    return this.requirementUnit(rel, id, ctx).then(function (unit) {
       const row = rows.filter(function (r) { return r.id === unit; })[0];
       if (!row) return null;
-      return self.textsOf([row], rel).then(function (texts) {
-        const n = K.findSentence(texts[0], sentence);
-        const m = n || K.findRequirement(texts[0], id);
+      return self.textsOf([row], rel, ctx && ctx.memo, ctx && ctx.data).then(function (texts) {
+        const n = K.findSentence(texts[0], sentence), m = n || K.findRequirement(texts[0], id);
         return m ? { unit: unit, n: m, text: texts[0], exact: !!n } : null;
       });
     });
@@ -472,25 +488,30 @@ if (typeof window !== "undefined" && window.Lesesicht) {
 
   // Treffer für die Aussage im Fokus im Nachbar-Release dir ({rel, hit}); einmal je Aussage und Release-Paar
   // (Zwischenspeicher, auch für die Pfeile in lesesicht-nachbar.js). Ein Ladefehler bleibt nicht im Speicher; ein
-  // Netzfehler heißt failed (kein Anschlag: der nächste Versuch sucht neu).
+  // Netzfehler heißt failed (kein Anschlag: der nächste Versuch sucht neu). Release, Richtung und Datenquelle werden
+  // beim Start erfasst, damit ein Releasewechsel während einer laufenden Suche keinen falschen Cache-Eintrag erzeugt.
   LsView.prototype.neighbour = function (dir) {
-    const self = this;
-    const rel = this.neighbourRelease(dir);
-    const ref = lfRef(this.focusRef);
+    const rel = this.neighbourRelease(dir), ref = lfRef(this.focusRef);
     const info = ref && this.units ? this.units[ref.unit] : null;
     if (!rel || !info) return Promise.resolve({ rel: rel, hit: null });
     const key = [this.data.stem, this.release, rel, this.focusRef].join("|");
     const cache = this.nbCache || (this.nbCache = new Map());
     if (!cache.has(key)) {
-      const sentence = this.sentenceText(ref);
-      cache.set(key, this.data.lesefolge(rel).then(function (rows) { return self.matchIn(rel, rows, info.row, sentence); })
-        .then(function (hit) { return { rel: rel, hit: hit }; }, function (err) {
-          cache.delete(key);
-          return { rel: rel, hit: null, failed: !!(err && err.network) };
-        }));
+      cache.set(key, this.nbSearch(cache, key, { dir: dir, from: this.release, rel: rel, relLabel: this.releaseLabel(rel),
+        data: this.data, share: this.sectionShare(info.row), ref: ref, info: info, sentence: this.sentenceText(ref) }));
       if (cache.size > NB_CACHE) cache.delete(cache.keys().next().value);
     }
     return cache.get(key);
+  };
+
+  // Suche im Nachbar-Release für die beim Start erfasste Anfrage q; ein Ladefehler und ein vorläufiger Treffer
+  // (chainFailed) bleiben nicht im Zwischenspeicher.
+  LsView.prototype.nbSearch = function (cache, key, q) {
+    const self = this;
+    const done = function (drop, res) { if (drop) cache.delete(key); return Object.assign({ rel: q.rel }, res); };
+    return q.data.lesefolge(q.rel).then(function (rows) { return self.matchIn(Object.assign({ rows: rows }, q)); })
+      .then(function (hit) { return done(hit && hit.chainFailed, { hit: hit }); },
+        function (err) { return done(true, { hit: null, failed: !!(err && err.network) }); });
   };
 
   // ------------------------------------------------------------------ Releasewechsel mit Rückmeldung
@@ -532,6 +553,9 @@ if (typeof window !== "undefined" && window.Lesesicht) {
     return true;
   };
 
+  // Eine laufende Nachbarsuche gilt der Aussage im Fokus; bei einem Fokuswechsel endet sie ohne Sprung.
+  LsView.prototype.dropSearch = function () { if (this.relSearch) this.endSwitch(this.relSearch, "idle"); };
+
   LsView.prototype.dropSwitch = function () {
     if (!this.relOwn) this.endSwitch(this.relRun, "idle");
   };
@@ -564,12 +588,12 @@ if (typeof window !== "undefined" && window.Lesesicht) {
   // Sprung zum Treffer; dauert Suche oder Laden, steht nach kurzer Zeit ein Hinweis unten, bis der Wechsel gezeichnet
   // ist. Kein Treffer: Anschlag (rötlich); Ladefehler: kein Anschlag, sondern die Bitte um einen neuen Versuch.
   LsView.prototype.searchRelease = function (dir) {
-    const self = this;
-    const rel = this.neighbourRelease(dir);
-    const label = this.releaseLabel(rel);
-    const token = this.startSwitch(dir, this.t("rd_rel_search", { rel: label }));
+    const self = this, rel = this.neighbourRelease(dir), label = this.releaseLabel(rel), focus = this.focusRef;
+    const token = this.relSearch = this.startSwitch(dir, this.t("rd_rel_search", { rel: label }));
     this.neighbour(dir).then(function (res) {
       if (token !== self.relRun) return;  // abgelöst
+      self.relSearch = 0;
+      if (self.focusRef !== focus) return self.endSwitch(token, "idle");
       if (!res.hit) {
         self.endSwitch(token, res.failed ? "idle" : "deny", dir);
         return self.hint(self.t(res.failed ? "rd_rel_failed" : "rd_release_moved", { rel: label }));
