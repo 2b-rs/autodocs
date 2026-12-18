@@ -246,8 +246,13 @@ if (typeof window !== "undefined" && typeof document !== "undefined" && window.C
   PairView.prototype.markPair = function (cur, info) {
     cur.pair = info;
     if (info.level === "none") return null;
-    [info.level === "unit" ? info.own : cur.el].concat(info.els).forEach(function (el) { if (el) el.classList.add("cv-pair"); });
+    const ownEl = info.level === "unit" ? info.own : cur.el;
+    [ownEl].concat(info.els).forEach(function (el) { if (el) el.classList.add("cv-pair"); });
+    // Fokusseite (Cursor) und Gegenstückseite bekommen verschiedene Klassen und damit verschiedene Darstellung.
+    if (ownEl) ownEl.classList.add("cv-pair-cursor");
+    info.els.forEach(function (el) { if (el && el !== ownEl) el.classList.add("cv-pair-peer"); });
     if (info.spot) info.marker = this.spotMark(info);
+    if (info.marker) info.marker.classList.add("cv-pair-peer");
     return info.els[0] || info.marker || null;
   };
 
@@ -268,7 +273,20 @@ if (typeof window !== "undefined" && typeof document !== "undefined" && window.C
 
   PairView.prototype.listenHover = function () {
     const self = this;
-    this.viewer.addEventListener("pointerover", function (e) { self.hover(svHoverTarget(e.target)); });
+    this.viewer.addEventListener("pointerover", function (e) { if (!self.scrollHoverLock) self.hover(svHoverTarget(e.target)); });
+    // Beim Rollen wandert Inhalt unter dem ruhenden Zeiger und löst pointerover aus: Hover dann nicht zeigen, bis der
+    // Zeiger sich wirklich bewegt, sonst steht neben dem Cursor ein zweiter markierter Kasten je Seite.
+    this.viewer.addEventListener("pointermove", function (e) {
+      if (!self.scrollHoverLock) return;
+      self.scrollHoverLock = false;
+      self.hover(svHoverTarget(e.target));
+    });
+    P.sides.forEach(function (side) {
+      self.cols[side].scroll.addEventListener("scroll", function () {
+        self.scrollHoverLock = true;
+        if (self.hovered) self.hover(null);
+      }, { passive: true });
+    });
     this.viewer.addEventListener("pointerleave", function () { self.hover(null); });
     this.viewer.addEventListener("focusin", function (e) { self.hover(svHoverTarget(e.target)); });
   };

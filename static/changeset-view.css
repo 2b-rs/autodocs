@@ -9,6 +9,10 @@
   --cv-focus: #0b57d0;
   --cv-pair-bg: rgba(37, 99, 235, .13);
   --cv-hover-bg: rgba(37, 99, 235, .07);
+  --cv-cursor-line: #0b3ea8;
+  --cv-cursor-bg: rgba(37, 99, 235, .24);
+  --cv-peer-line: #64748b;
+  --cv-peer-bg: rgba(100, 116, 139, .08);
   --cv-changed: #b45309;
   --cv-added: #15803d;
   --cv-removed: #b91c1c;
@@ -33,6 +37,10 @@
   --cv-focus: #8ab4f8;
   --cv-pair-bg: rgba(96, 165, 250, .20);
   --cv-hover-bg: rgba(96, 165, 250, .10);
+  --cv-cursor-line: #dbeafe;
+  --cv-cursor-bg: rgba(96, 165, 250, .38);
+  --cv-peer-line: #94a3b8;
+  --cv-peer-bg: rgba(148, 163, 184, .10);
   --cv-changed: #fbbf24;
   --cv-added: #4ade80;
   --cv-removed: #f87171;
@@ -57,6 +65,10 @@
     --cv-focus: #8ab4f8;
     --cv-pair-bg: rgba(96, 165, 250, .20);
     --cv-hover-bg: rgba(96, 165, 250, .10);
+  --cv-cursor-line: #dbeafe;
+  --cv-cursor-bg: rgba(96, 165, 250, .38);
+  --cv-peer-line: #94a3b8;
+  --cv-peer-bg: rgba(148, 163, 184, .10);
     --cv-changed: #fbbf24;
     --cv-added: #4ade80;
     --cv-removed: #f87171;
@@ -155,6 +167,25 @@ tr.cv-k-moved > td:first-child { box-shadow: inset 4px 0 0 0 var(--cv-kbar); }
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
 .cv-hover:not(.cv-pair):not(tr) { background-color: var(--cv-hover-bg); outline: 1px dashed var(--cv-focus); }
+/* Fokusseite und Gegenstückseite unterscheidbar: der Cursor (cv-pair-cursor) kräftig mit 3-px-Linie und kräftiger
+   Fläche, das Gegenstück (cv-pair-peer) zurückgenommen mit gestrichelter 2-px-Linie und hellerer Fläche. */
+.cv-pair.cv-pair-cursor:not(tr) {
+  background-color: var(--cv-cursor-bg); outline: 3px solid var(--cv-cursor-line); outline-offset: 1px;
+}
+.cv-pair.cv-pair-peer:not(.cv-pair-cursor):not(tr) {
+  background-color: var(--cv-peer-bg); outline: 2px dashed var(--cv-peer-line); outline-offset: 1px;
+}
+tr.cv-pair.cv-pair-cursor { --cv-row-line: var(--cv-cursor-line); --cv-row-fill: var(--cv-cursor-bg); }
+tr.cv-pair.cv-pair-peer:not(.cv-pair-cursor) { --cv-row-line: var(--cv-peer-line); --cv-row-fill: var(--cv-peer-bg); }
+tr.cv-pair.cv-pair-cursor > td::after, tr.cv-pair.cv-pair-cursor > th::after {
+  --cv-row-tb: inset 0 3px 0 var(--cv-row-line), inset 0 -3px 0 var(--cv-row-line);
+}
+tr.cv-pair.cv-pair-cursor > td:last-child::after, tr.cv-pair.cv-pair-cursor > th:last-child::after {
+  box-shadow: inset -3px 0 0 var(--cv-row-line), var(--cv-row-tb);
+}
+tr.cv-pair.cv-pair-peer:not(.cv-pair-cursor) > td::after, tr.cv-pair.cv-pair-peer:not(.cv-pair-cursor) > th::after {
+  --cv-row-tb: inset 0 2px 0 var(--cv-row-line), inset 0 -2px 0 var(--cv-row-line);
+}
 /* Tabellenzeile: der Rahmen liegt in den Zellen, ohne outline am <tr> (WebKit zeichnet sie dort nur teilweise): oben
    und unten an jeder Zelle, links an der ersten, rechts an der letzten, alle vier Kanten an einer einzigen Zelle. Er
    liegt als ::after über dem Zellinhalt, damit Wortmarken (Unterstrich, Fläche) ihn nicht verdecken; die Leiste der Art

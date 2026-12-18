@@ -376,30 +376,62 @@ function veSnippetSnapshot(attrs, alt, linkClass) {
 
 function veSnapshotFrame(image, rect) {
   if (!rect) return image;
-  var style = ["left", "top", "width", "height"].map(function (prop, i) {
-    return prop + ":" + Number((rect[i] * 100).toFixed(2)) + "%";
-  }).join(";");
+  var style = vePctStyle(rect);
   return '<div class="ve-snapshot-frame">' + image +
     '<span class="ve-wordbox" aria-hidden="true" style="' + style + '"></span></div>';
 }
 
+function veRelRect(rect) {
+  return rect[2] > 0 && rect[3] > 0 &&
+    rect.every(function (n) { return Number.isFinite(n) && n >= 0 && n <= 1; }) &&
+    rect[0] + rect[2] <= 1.0001 && rect[1] + rect[3] <= 1.0001;
+}
+
 function veMarkerRect(row) {
-  return row[5] > 0 && row[6] > 0 &&
-    row.slice(3).every(function (n) { return Number.isFinite(n) && n >= 0 && n <= 1; }) &&
-    row[3] + row[5] <= 1.0001 && row[4] + row[6] <= 1.0001;
+  return veRelRect(row.slice(3, 7));
+}
+
+var VE_CROP_KEY_RE = /^SU-[^#]+#(?:0|[1-9][0-9]*)$/;
+
+// Seitenbereich eines Host-Snippets (snippet_part_markers): [Breite_pt, Höhe_pt, [[Crop, x, y, w, h], ...]].
+function veMarkerRegion(region) {
+  return Array.isArray(region) && region.length === 3 &&
+    Number.isFinite(region[0]) && region[0] > 0 && Number.isFinite(region[1]) && region[1] > 0 &&
+    Array.isArray(region[2]) && region[2].length >= 2 && region[2].every(function (tile) {
+      return Array.isArray(tile) && tile.length === 5 && typeof tile[0] === "string" && VE_CROP_KEY_RE.test(tile[0]) &&
+        veRelRect(tile.slice(1));
+    });
 }
 
 function veCropMarker(info, release) {
   if (!Array.isArray(info.mk)) return null;
   return info.mk.find(function (row) {
-    return Array.isArray(row) && row.length === 7 && row[0] === release &&
-      /^SU-[^#]+#(?:0|[1-9][0-9]*)$/.test(row[1]) &&
+    return Array.isArray(row) && (row.length === 7 || (row.length === 8 && veMarkerRegion(row[7]))) &&
+      row[0] === release && VE_CROP_KEY_RE.test(row[1]) &&
       Number.isInteger(row[2]) && row[2] > 0 && veMarkerRect(row);
   });
 }
 
-function veDetailCropMarkup(attrs, alt, rect, label) {
-  var image = '<div ' + attrs + 'data-fig-size="big" data-fig-alt="' + alt +
+function vePctStyle(rect) {
+  return ["left", "top", "width", "height"].map(function (prop, i) {
+    return prop + ":" + Number((rect[i] * 100).toFixed(2)) + "%";
+  }).join(";");
+}
+
+// Ein Bild des Seitenbereichs aus den vorhandenen Segmentbildern des Hosts (kein eigener Ausschnitt im Speicher).
+function veRegionImage(region, alt, size, fullTarget) {
+  var ratio = Number((region.width / region.height).toFixed(4));
+  return '<div class="ve-snapshot-region ve-snapshot-region-' + size + '" style="aspect-ratio:' + region.width + " / " +
+    region.height + ";--ve-region-ar:" + ratio + '">' + region.tiles.map(function (tile, index) {
+      return '<div class="ve-snapshot-tile" ' + tile.attrs + 'data-fig-size="tiny" data-fig-alt="' + alt + '"' +
+        (index === 0 && fullTarget ? ' data-full-target="' + fullTarget + '"' : "") +
+        ' style="' + vePctStyle(tile.rect) + '"></div>';
+    }).join("") + "</div>";
+}
+
+function veDetailCropMarkup(attrs, alt, rect, label, region) {
+  var image = region ? veRegionImage(region, alt, "detail", "[data-role=snipshot] .ve-snapshot-full") :
+    '<div ' + attrs + 'data-fig-size="big" data-fig-alt="' + alt +
     '" data-full-target="[data-role=snipshot] .ve-snapshot-full"></div>';
   return '<div class="ve-snapshot-detail">' + veSnapshotFrame(image, rect) +
     '<a class="ve-snapshot-full" hidden target="_blank" rel="noopener noreferrer" aria-label="' + label + '"></a></div>';
@@ -408,8 +440,10 @@ function veDetailCropMarkup(attrs, alt, rect, label) {
 function veCropBadgeMarkup(shot, attrs, epochIndex, escape, translate) {
   var linkClass = epochIndex == null ? "" : "ve-snip-shot-link-" + epochIndex;
   var alt = escape(translate("onto_prov_snip") + " " + shot.target);
-  if (epochIndex === "detail") return veDetailCropMarkup(attrs, alt, shot.rect, escape(translate("open_image")));
-  var snapshot = linkClass ? veSnapshotFrame(veSnippetSnapshot(attrs, alt, linkClass), shot.rect) : "";
+  if (epochIndex === "detail") return veDetailCropMarkup(attrs, alt, shot.rect, escape(translate("open_image")), shot.region);
+  var image = shot.region ? veRegionImage(shot.region, alt, "thumb", "[data-role=sniprev] ." + linkClass) :
+    veSnippetSnapshot(attrs, alt, linkClass);
+  var snapshot = linkClass ? veSnapshotFrame(image, shot.rect) : "";
   return '<div class="ve-epoch-shot">' + snapshot +
     '<a href="' + escape(shot.url) + '" target="_blank" rel="noopener noreferrer" class="ve-shot-badge' + (linkClass ? " " + linkClass : "") + '"' +
     (!linkClass ? ' ' + attrs : '') + ' title="' + escape(translate("open_page")) + '">' +
@@ -466,8 +500,16 @@ function veCropBadgeHtml(api, seg, info, view, epochIndex) {
   var page = marker ? 'data-unit-page="' + marker[2] + '" ' : veCropBadgePage(seg, info, epochIndex);
   var attrs = veBadgeAttrs(crop, release, veBadgeDoc(seg, info), page, escape);
   var shot = veBadgeTarget(api, release, info, crop, view.root);
-  if (marker) shot.rect = marker.slice(3);
+  if (marker) shot.rect = marker.slice(3, 7);
+  if (marker && marker.length === 8) shot.region = veRegionTiles(marker[7], release, veBadgeDoc(seg, info), marker[2], escape);
   return { html: veCropBadgeMarkup(shot, attrs, epochIndex, escape, translate), gap: null };
+}
+
+function veRegionTiles(region, release, doc, page, escape) {
+  return { width: region[0], height: region[1], tiles: region[2].map(function (tile) {
+    var crop = veBadgeCrop({ crop_key: tile[0] }, null);
+    return { attrs: veBadgeAttrs(crop, release, doc, 'data-unit-page="' + page + '" ', escape), rect: tile.slice(1) };
+  }) };
 }
 
 function veSnippetSnapshotRelease(sortReleases, info) {

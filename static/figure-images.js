@@ -764,7 +764,15 @@ var FIGURE_IMAGES_TEXTS = {
     var scope = container || document;
     var list = scope.querySelectorAll ? scope.querySelectorAll("[data-fig-sha],[data-unit-id],[data-unit-segment]") : [];
     Array.prototype.forEach.call(list, function (el) {
-      if (el.__figBound) return;
+      // Gebunden, aber nicht mehr beobachtet (Spalte wurde aus- und wieder eingehängt, z. B. Gegenstück in einem
+      // anderen Dokument): solange noch "loading", erneut beobachten, sonst bleibt "Bild wird geladen …" stehen.
+      if (el.__figBound) {
+        if (io && el.isConnected && !watched.has(el) && el.getAttribute("data-fig-state") === "loading" && queue.indexOf(el) < 0) {
+          io.observe(el);
+          watched.add(el);
+        }
+        return;
+      }
       el.__figBound = true;
       if (!el.getAttribute("data-fig-state")) placeholder(el, "loading");
       if (io) { io.observe(el); watched.add(el); } else start(el);

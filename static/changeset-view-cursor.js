@@ -81,8 +81,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     this.viewer.querySelectorAll("[data-cv-mark]").forEach(function (m) { cvUnwrap(m, parents); });
     parents.forEach(function (p) { p.normalize(); });
     this.viewer.querySelectorAll(".cv-gapmark").forEach(function (g) { g.remove(); });
-    this.viewer.querySelectorAll(".cv-peer,.cv-cursor,.cv-pair,.cv-cur-added,.cv-cur-removed").forEach(function (el) {
-      el.classList.remove("cv-peer", "cv-cursor", "cv-pair", "cv-cur-added", "cv-cur-removed");
+    this.viewer.querySelectorAll(".cv-peer,.cv-cursor,.cv-pair,.cv-pair-cursor,.cv-pair-peer,.cv-cur-added,.cv-cur-removed").forEach(function (el) {
+      el.classList.remove("cv-peer", "cv-cursor", "cv-pair", "cv-pair-cursor", "cv-pair-peer", "cv-cur-added", "cv-cur-removed");
     });
     this.viewer.querySelectorAll('.cv-t[tabindex="0"]').forEach(function (el) {
       el.tabIndex = -1;

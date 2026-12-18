@@ -684,19 +684,63 @@ var cluCardsFb = {
     root.querySelectorAll(".nsx-chip").forEach(function (c) { chips[c.getAttribute("data-n")] = c; });
     root.querySelectorAll(".nsx-oi").forEach(function (o) { (oitems[o.getAttribute("data-n")] = oitems[o.getAttribute("data-n")] || []).push(o); });
 
+    function nsxUiAvailText(first, last) {
+      var k = {};
+      try {
+        var el = document.getElementById("autodocs-ui-i18n");
+        if (el) k = JSON.parse(el.textContent || "{}") || {};
+      } catch (e) {}
+      var tpl = (!last || first === last) ? (k["Verfügbar: {rel}"] || "Verfügbar: {rel}") : (k["Verfügbar: {first} – {last}"] || "Verfügbar: {first} – {last}");
+      return String(tpl).replace(/\{rel\}/g, first).replace(/\{first\}/g, first).replace(/\{last\}/g, last || first);
+    }
+
+    function nsxAxisKey(tag) {
+      var ax = window.ReleaseAxis;
+      if (ax && typeof ax.resolve === "function") {
+        var row = ax.resolve(tag);
+        if (row && row.key) return String(row.key);
+      }
+      return String(tag || "");
+    }
+
     function applyRelease() {
       var asked = currentRelease(), rel = currentRelease(rows), any = false, kit = window.NsxHistory;
+      var ax = window.ReleaseAxis;
       Object.keys(rows).forEach(function (n) {
-        var r = rows[n], gone = rel && words(r, "data-dropped").indexOf(rel) >= 0;
+        var r = rows[n], gone = !!(rel && words(r, "data-dropped").indexOf(rel) >= 0);
+        var present = words(r, "data-releases").concat(words(r, "data-present"));
+        var missing = !!(rel && present.length && present.indexOf(rel) < 0);
+        var notYet = missing && !gone;
         var drop = words(r, "data-dropped")[0];
+        var availNote = "";
+        if (missing) {
+          var uniq = [];
+          present.forEach(function (t) { var k = nsxAxisKey(t); if (k && uniq.indexOf(k) < 0) uniq.push(k); });
+          if (ax && typeof ax.compare === "function") uniq.sort(ax.compare);
+          availNote = uniq.length ? nsxUiAvailText(uniq[0], uniq[uniq.length - 1]) : "";
+        }
         var rowTitle = kit ? kit.rowTitle(r, gone, labels, drop, HL.dropbefore) : (gone ? (labels.dropped || "") + " " + drop : "");
-        if (rel && (words(r, "data-releases").indexOf(rel) >= 0 || words(r, "data-present").indexOf(rel) >= 0 || gone)) any = true;
+        if (availNote) rowTitle = rowTitle ? (rowTitle + " · " + availNote) : availNote;
+        if (rel && (present.indexOf(rel) >= 0 || gone)) any = true;
         [r, chips[n]].concat(oitems[n] || []).forEach(function (el) {
           if (!el) return;
           el.classList.toggle("nsx-dropped", !!gone);
+          el.classList.toggle("nsx-unavailable", !!notYet);
           if (rowTitle) el.setAttribute("title", rowTitle);
           else if (el.getAttribute("title")) el.removeAttribute("title");
         });
+        var nm = r.querySelector(".nsx-nm") || r;
+        var badge = nm.querySelector(".nsx-avail-badge");
+        if (availNote) {
+          if (!badge) {
+            badge = document.createElement("span");
+            badge.className = "nsx-avail-badge";
+            nm.appendChild(badge);
+          }
+          badge.textContent = availNote;
+        } else if (badge && badge.parentNode) {
+          badge.parentNode.removeChild(badge);
+        }
       });
       nsxDeclHook("release", labels, rows, relnote, asked, any);
     }

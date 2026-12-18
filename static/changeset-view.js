@@ -87,6 +87,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
       this.dom = view.domOf(this.side, version);
       this.host.textContent = "";
       this.host.appendChild(this.dom.el);
+      // Wieder eingehängte Fassung: Schaubilder, die noch "Bild wird geladen …" zeigen, erneut anmelden.
+      if (this.dom.el.querySelector("[data-fig-sha]")) view.figures(this.dom.el);
     }
     const home = this.isHome();
     this.shows.textContent = version.doc + " · " + version.release;

@@ -1328,6 +1328,87 @@
   }
   // -- GUIDE_HISTORY_UI_END --
 
+  function normalizeReleaseAxisKey(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return "";
+    var axis = typeof ReleaseAxis !== "undefined" ? ReleaseAxis : (typeof window !== "undefined" ? window.ReleaseAxis : null);
+    if (axis && typeof axis.resolve === "function") {
+      var row = axis.resolve(s);
+      if (row && row.key) return String(row.key);
+    }
+    return s;
+  }
+
+  function defaultBreadcrumbRelease() {
+    var links = document.querySelectorAll("details.release-dropdown .releases a");
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if (a.classList.contains("release-absent") || a.closest(".release-run-absent")) continue;
+      var r = releaseFromLink(a);
+      if (r) return r;
+    }
+    if (links.length) return releaseFromLink(links[0]) || "";
+    return "";
+  }
+
+  function formatReleaseAvailabilityLabel(first, last) {
+    if (!first) return "";
+    if (!last || first === last) return T("Verfügbar: {rel}", { rel: first });
+    return T("Verfügbar: {first} – {last}", { first: first, last: last });
+  }
+
+  var RELEASE_AVAIL_SEL = ".card[data-releases], ul.mlist > li[data-releases], table.document-records tbody tr[data-releases]";
+
+  function clearReleaseAvailabilityNode(el) {
+    el.classList.remove("is-release-unavailable");
+    el.removeAttribute("data-release-unavailable");
+    var existing = el.querySelector(":scope > .release-avail-note, :scope > td:first-child > .release-avail-note");
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  }
+
+  function applyReleaseAvailability(rel) {
+    var nodes = document.querySelectorAll(RELEASE_AVAIL_SEL);
+    if (!nodes.length) return;
+    var target = normalizeReleaseAxisKey(rel);
+    if (!target) {
+      nodes.forEach(clearReleaseAvailabilityNode);
+      return;
+    }
+    nodes.forEach(function (el) {
+      var raw = (el.getAttribute("data-releases") || "").trim();
+      if (!raw) {
+        clearReleaseAvailabilityNode(el);
+        return;
+      }
+      var tokens = raw.split(/\s+/).filter(Boolean);
+      var norm = [];
+      for (var i = 0; i < tokens.length; i++) {
+        var k = normalizeReleaseAxisKey(tokens[i]);
+        if (k && norm.indexOf(k) === -1) norm.push(k);
+      }
+      if (!norm.length || norm.indexOf(target) !== -1) {
+        clearReleaseAvailabilityNode(el);
+        return;
+      }
+      var sorted = norm.slice().sort(compareAutosarReleases);
+      var first = sorted[0];
+      var last = sorted[sorted.length - 1];
+      var label = formatReleaseAvailabilityLabel(first, last);
+      el.classList.add("is-release-unavailable");
+      el.setAttribute("data-release-unavailable", "1");
+      var isTr = el.tagName === "TR";
+      var isLi = el.tagName === "LI";
+      var host = isTr ? (el.cells && el.cells[0] ? el.cells[0] : el) : el;
+      var note = host.querySelector(":scope > .release-avail-note");
+      if (!note) {
+        note = document.createElement(isTr || isLi ? "span" : "p");
+        note.className = "release-avail-note";
+        host.appendChild(note);
+      }
+      note.textContent = label;
+    });
+  }
+
   function applyReleaseContext(rel) {
     closeReleaseAutoOpened();
     if (!rel) return;
@@ -1440,6 +1521,7 @@
 
     applyStandardsLinkRewrites(document, rel);
     checkAndApplySupersessions(rel);
+    applyReleaseAvailability(rel);
 
     // Dynamic Footer Release Synchronization (CONCEPT-0045 / Movie 2026-10-05 23-48-42)
     var footer = document.querySelector("footer");
@@ -2055,6 +2137,7 @@
     });
     applyStandardsLinkRewrites(document, "");
     updateAnchorStatus("");
+    applyReleaseAvailability(defaultBreadcrumbRelease());
   }
 
   // Geöffnetes Release-Menü im Fenster halten: Ragt es rechts hinaus (schmale Bildschirme),
@@ -8817,6 +8900,7 @@
       rebindBody: rebindBodyContent,
       initVersionNav: initVersionNav,
       applyLoadedCard: applyLoadedCard,
+      applyReleaseAvailability: applyReleaseAvailability,
       truncateAtWord: truncateAtWord
     };
   }
@@ -8855,5 +8939,111 @@
     document.removeEventListener("autodocs:body-ready", bootFoldOnBodyReady);
     document.removeEventListener("autodocs:body-gap", bootFoldOnBodyGap);
     bindShellControls();
+  }
+  // ---- SR-WEB-17: Rückverfolgung auf der Datensatzansicht (spec/record.html?id=…). Lädt das Teilstück
+  // versions/trace/<shard_key(id)>.json (trace_nav_build.py) und die Beschriftungen der Seitensprache aus
+  // versions/trace/_labels.ui.json (Gruppe „trace“ in _src/i18n/ui.json). Fehlt das Teilstück, bleibt der Block weg;
+  // fehlt nur die Kennung darin, sagt der Block das ausdrücklich (keine Belege).
+  var TRACE_LANGS = ["de", "en", "es", "pt", "fr", "ru", "ar", "hi", "ko", "zh", "nl", "id", "bn", "ja", "he"];
+  var TRACE_PREFIXED = /^(AP|CP|FO)_([A-Za-z]{2,8}_[A-Za-z0-9][A-Za-z0-9_]*?_\d{3,6})$/i;
+  function traceCanonicalId(rid) {
+    var s = String(rid == null ? "" : rid).trim();
+    var m = TRACE_PREFIXED.exec(s);
+    return m ? m[2] : s;
+  }
+  function traceShardKey(rid) {
+    var parts = traceCanonicalId(rid).split("_");
+    var key = (parts.length > 1 ? parts.slice(0, 2).join("_") : parts[0]).replace(/[^A-Za-z0-9_-]/g, "-");
+    return key || "_";
+  }
+  function traceReleaseSpan(rels) {
+    if (!rels || !rels.length) return "";
+    return rels.length === 1 ? String(rels[0]) : rels[0] + "\u2013" + rels[rels.length - 1];
+  }
+  function traceEl(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function renderTraceNav(rid, entry, labels) {
+    var sec = traceEl("section", "trace-nav");
+    sec.setAttribute("data-ui-area", "trace-nav");
+    sec.id = "rec-trace-nav";
+    sec.appendChild(traceEl("h2", null, labels.title));
+    if (!entry || !((entry.up && entry.up.length) || (entry.down && entry.down.length))) {
+      sec.appendChild(traceEl("p", "trace-nav-none", labels.none));
+      return sec;
+    }
+    ["up", "down"].forEach(function (dir) {
+      var links = entry[dir] || [];
+      if (!links.length) return;
+      var box = traceEl("div", "trace-nav-" + dir);
+      box.appendChild(traceEl("h3", null, labels[dir]));
+      var ul = traceEl("ul");
+      links.forEach(function (link) {
+        var li = traceEl("li");
+        li.setAttribute("data-level", link.level || "");
+        if (link.page) {
+          var a = traceEl("a", null, link.id);
+          a.href = "record.html?id=" + encodeURIComponent(link.id);
+          li.appendChild(a);
+        } else {
+          li.appendChild(document.createTextNode(link.id + " "));
+          li.appendChild(traceEl("span", "trace-nav-missing", "(" + labels.no_page + ")"));
+        }
+        var span = traceReleaseSpan(link.releases);
+        if (span) {
+          li.appendChild(document.createTextNode(" "));
+          var rel = traceEl("span", "trace-nav-rel", span);
+          rel.title = labels.releases + " " + (link.releases || []).join(", ");
+          li.appendChild(rel);
+        }
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      sec.appendChild(box);
+    });
+    return sec;
+  }
+  function traceSiteRoot() {
+    // <root>/<lang>/spec/record.html -> ../../, <root>/spec/record.html -> ../
+    var path = window.location.pathname || "";
+    // Der Ordner vor spec/ muss ein Sprachbaum sein (site.json: de, en, …, he); sonst liegt die Seite unter <root>/spec/.
+    var dir = path.slice(0, path.lastIndexOf("/spec/record.html")).split("/").pop().toLowerCase();
+    return TRACE_LANGS.indexOf(dir) >= 0 ? "../../" : "../";
+  }
+  function tracePageLang() {
+    // Beschriftungen folgen der Seite: Sprachbaum im Pfad, sonst das lang-Attribut, sonst Deutsch.
+    var path = window.location.pathname || "";
+    var dir = path.slice(0, path.lastIndexOf("/spec/record.html")).split("/").pop().toLowerCase();
+    if (TRACE_LANGS.indexOf(dir) >= 0) return dir;
+    return (document.documentElement.getAttribute("lang") || "de").split("-")[0].toLowerCase();
+  }
+  function initTraceNav() {
+    if (typeof window === "undefined" || !/\/spec\/record\.html$/.test(window.location.pathname || "")) return;
+    var rid = new URLSearchParams(window.location.search).get("id");
+    var article = document.getElementById("rec-article");
+    if (!rid || !article || document.getElementById("rec-trace-nav") || typeof fetch !== "function") return;
+    var base = traceSiteRoot() + "versions/trace/";
+    var lang = tracePageLang();
+    var getJson = function (u) { return fetch(u, { cache: "default" }).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); };
+    Promise.all([getJson(base + traceShardKey(rid) + ".json"), getJson(base + "_labels.ui.json")]).then(function (res) {
+      var all = (res[1] && res[1].labels) || {};
+      var labels = all[lang] || all.en || all.de;
+      if (!labels || document.getElementById("rec-trace-nav")) return;
+      article.appendChild(renderTraceNav(rid, ((res[0] && res[0].ids) || {})[traceCanonicalId(rid)], labels));
+    }).catch(function () { /* ohne Teilstück keine Rückverfolgung (Website ohne traceability_rows) */ });
+  }
+  if (typeof window !== "undefined") {
+    window.AutodocsTraceNav = { shardKey: traceShardKey, canonicalId: traceCanonicalId, render: renderTraceNav,
+      siteRoot: traceSiteRoot, pageLang: tracePageLang };
+    if (typeof document !== "undefined") {
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTraceNav);
+      else initTraceNav();
+      // Seitenrouter: neuer Körper ohne Neuladen (site-shell.js body-ready, fold.js navigated)
+      document.addEventListener("autodocs:body-ready", initTraceNav);
+      window.addEventListener("autodocs:navigated", function () { setTimeout(initTraceNav, 0); });
+    }
   }
 })();
